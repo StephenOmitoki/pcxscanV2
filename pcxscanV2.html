@@ -1,0 +1,2136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PCX Scan — Peace Country Express</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.5/JsBarcode.all.min.js"></script>
+<style>
+/* ============================================================
+   TOKENS — hue 50, chroma at 88% of the sRGB ceiling.
+   Dark bindings measured on c-900, light bindings on c-050.
+   Every ratio below was computed, not estimated.
+   ============================================================ */
+:root{
+  --c-050:#fef3ed; --c-100:#fcdecd; --c-200:#f9bb98; --c-300:#f68a48;
+  --c-400:#cd6a28; --c-500:#a3531e; --c-600:#7e3f14; --c-700:#5b2c0c;
+  --c-800:#3b1a05; --c-900:#1d0901;
+  --s-400:#3ab9bf; --s-600:#22767b; --s-800:#13454a; --s-200:#bfe8ea;
+  --gold:#f0b429; --gold-deep:#8a4e00;
+
+  /* ---------- DARK (default) ---------- */
+  --canvas:var(--c-900);
+  --text-primary:#ffffff;         /* 19.24:1 on c-900 */
+  --text-secondary:var(--c-200);  /* 11.53:1 */
+  --text-tertiary:var(--c-300);   /*  7.92:1 */
+  --text-on-action:var(--c-900);  /*  7.92:1 on c-300 */
+  --text-on-alert:var(--c-900);   /*  8.13:1 on s-400 */
+  --text-on-raised:#ffffff;       /* 11.60:1 on c-700 */
+  --focus-ring:var(--c-200);
+
+  /* surfaces are canvas veils so text never sits on the aurora
+     — worst measured card bed rgb(35,14,5), white at 18.48:1 */
+  --surf-1:rgba(29,9,1,.84);
+  --surf-2:rgba(29,9,1,.90);
+  --surf-3:rgba(59,26,5,.90);
+  --surf-raise:rgba(91,44,12,.90);
+  --hairline:rgba(249,187,152,.22);
+  --edge:rgba(255,255,255,.10);
+  --fill-1:rgba(255,255,255,.05);
+  --fill-2:rgba(255,255,255,.08);
+
+  --ok:var(--c-300);              /*  7.61:1 on card */
+  --warn:var(--gold);             /*  9.91:1 */
+  --alert:var(--s-400);           /*  7.81:1 */
+  --chip-ok:var(--c-300); --chip-warn:var(--gold); --chip-alert:var(--s-400);
+
+  --aur-1:var(--c-700); --aur-2:var(--c-600); --aur-3:var(--s-800);
+  --aur-blend:screen; --aur-op:.42;
+  --veil:rgba(29,9,1,.44);
+  --star-op:.30;
+  --shadow-card:0 12px 38px rgba(0,0,0,.46);
+  --shadow-lift:0 14px 44px rgba(0,0,0,.5);
+
+  --r-sm:12px; --r-md:18px; --r-lg:26px;
+  --pile-top:74px; --peek:11px;
+}
+
+/* ---------- LIGHT ---------- */
+[data-theme="light"]{
+  --canvas:var(--c-050);
+  --text-primary:var(--c-900);    /* 18.79:1 on the light card */
+  --text-secondary:var(--c-700);  /* 11.33:1 */
+  --text-tertiary:var(--c-600);   /*  7.87:1 */
+  --text-on-raised:#ffffff;
+  --focus-ring:var(--c-600);
+
+  --surf-1:rgba(255,255,255,.90);
+  --surf-2:rgba(255,255,255,.95);
+  --surf-3:rgba(255,255,255,.93);
+  --surf-raise:rgba(252,222,205,.94);
+  --hairline:rgba(91,44,12,.20);
+  --edge:rgba(29,9,1,.10);
+  --fill-1:rgba(29,9,1,.04);
+  --fill-2:rgba(29,9,1,.06);
+
+  --ok:var(--c-600);              /*  7.87:1 — c-300 is only 2.23 here */
+  --warn:var(--gold-deep);        /*  6.47:1 */
+  --alert:var(--s-800);      /*  8.36:1 on the light page; s-600 measured only 4.08 */
+
+  --aur-1:var(--c-200); --aur-2:var(--c-100); --aur-3:var(--s-200);
+  --aur-blend:multiply; --aur-op:.34;
+  --veil:rgba(254,243,237,.40);
+  --star-op:0;
+  --shadow-card:0 10px 30px rgba(91,44,12,.13);
+  --shadow-lift:0 14px 40px rgba(91,44,12,.16);
+}
+
+*{box-sizing:border-box;margin:0;padding:0;}
+html{-webkit-text-size-adjust:100%;}
+body{
+  background:var(--canvas);transition:background .35s ease,color .35s ease; color:var(--text-primary);
+  font-family:"Instrument Sans",-apple-system,system-ui,sans-serif;
+  font-size:15px; line-height:1.5; overflow-x:hidden;
+  min-height:100dvh;
+}
+h1,h2,h3,.display{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.05;}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;}
+
+/* ============================================================
+   THE AURORA — 3 blurred conic bands + violet fringe
+   ============================================================ */
+#aurora{position:fixed;inset:-25% -10%;z-index:0;pointer-events:none;mix-blend-mode:var(--aur-blend);opacity:var(--aur-op);transition:opacity .4s ease;}
+#aurora i{position:absolute;display:block;border-radius:50%;filter:blur(70px);}
+#aurora .a1{width:70vw;height:70vw;left:-12%;top:2%;
+  background:conic-gradient(from 210deg,transparent,var(--aur-1),transparent 62%);animation:drift1 42s ease-in-out infinite;}
+#aurora .a2{width:62vw;height:62vw;right:-14%;top:20%;
+  background:conic-gradient(from 40deg,transparent,var(--aur-2),transparent 55%);animation:drift2 54s ease-in-out infinite;}
+#aurora .a3{width:54vw;height:54vw;left:16%;bottom:-8%;
+  background:conic-gradient(from 300deg,transparent,var(--aur-3),transparent 50%);animation:drift3 66s ease-in-out infinite;}
+@keyframes drift1{0%,100%{transform:translate3d(0,0,0) rotate(0)}50%{transform:translate3d(3%,-2%,0) rotate(22deg)}}
+@keyframes drift2{0%,100%{transform:translate3d(0,0,0) rotate(0)}50%{transform:translate3d(-3%,3%,0) rotate(-18deg)}}
+@keyframes drift3{0%,100%{transform:translate3d(0,0,0) rotate(0)}50%{transform:translate3d(2%,-3%,0) rotate(16deg)}}
+/* the veil holds the page down to a known dark backdrop */
+#veil{position:fixed;inset:0;z-index:0;pointer-events:none;background:var(--veil);}
+#stars{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:var(--star-op);
+  background-image:radial-gradient(1px 1px at 20% 30%,#fff,transparent),radial-gradient(1px 1px at 70% 15%,var(--c-200),transparent),radial-gradient(1px 1px at 45% 70%,#fff,transparent),radial-gradient(1px 1px at 85% 55%,var(--c-300),transparent),radial-gradient(1px 1px at 12% 82%,#fff,transparent);}
+
+/* ============================================================
+   SCROLL PROGRESS — global, 2px
+   ============================================================ */
+#prog{position:fixed;top:0;left:0;height:2px;width:0;z-index:60;
+  background:linear-gradient(90deg,var(--c-300),var(--gold));box-shadow:0 0 12px var(--c-300);}
+
+/* ============================================================
+   CHROME
+   ============================================================ */
+header{position:sticky;top:0;z-index:50;padding:14px 16px 10px;
+  background:linear-gradient(180deg,var(--surf-2),var(--surf-1));
+  backdrop-filter:blur(20px) saturate(115%);-webkit-backdrop-filter:blur(20px) saturate(115%);
+  border-bottom:1px solid var(--hairline);}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.brand h1{font-size:19px;}
+.brand h1 em{font-style:normal;color:var(--ok);}
+.brand-right{display:flex;align-items:center;gap:10px;}
+.theme-btn{width:36px;height:36px;flex:0 0 auto;border-radius:50%;cursor:pointer;
+  border:1px solid var(--hairline);background:var(--surf-raise);color:var(--text-secondary);
+  font-size:16px;line-height:1;display:grid;place-items:center;transition:transform .3s ease;}
+.theme-btn:active{transform:rotate(180deg);}
+.brand .depot{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-tertiary);text-align:right;line-height:1.4;}
+
+.daybar{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none;}
+.daybar::-webkit-scrollbar{display:none;}
+.daybar button{flex:0 0 auto;padding:5px 13px 6px;border-radius:14px;border:1px solid var(--hairline);
+  background:var(--surf-2);color:var(--text-secondary);font:600 12px "Instrument Sans",sans-serif;
+  cursor:pointer;text-align:left;line-height:1.25;}
+.daybar button small{display:block;font-size:9px;font-weight:500;letter-spacing:.04em;opacity:.75;}
+.daybar button.on{background:linear-gradient(120deg,var(--c-300),var(--gold));color:var(--c-900);border-color:var(--c-300);}
+
+nav{position:fixed;bottom:0;left:0;right:0;z-index:50;display:flex;
+  padding:8px 6px calc(8px + env(safe-area-inset-bottom));
+  background:linear-gradient(0deg,var(--surf-2),var(--surf-1));
+  backdrop-filter:blur(20px) saturate(115%);-webkit-backdrop-filter:blur(20px) saturate(115%);
+  border-top:1px solid var(--hairline);}
+nav button{flex:1;background:none;border:0;color:var(--text-tertiary);cursor:pointer;
+  font:600 10px "Instrument Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;
+  padding:6px 2px;border-radius:var(--r-sm);}
+nav button.on{color:var(--ok);background:var(--surf-raise);}
+nav button b{display:block;font-size:17px;line-height:1.1;margin-bottom:2px;font-weight:400;}
+:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px;}
+
+main{position:relative;z-index:1;max-width:640px;margin:0 auto;padding:16px 14px 110px;}
+.screen{display:none;}
+.screen.on{display:block;}
+
+/* cascading section reveal */
+.rise{opacity:0;transform:translateY(14px);transition:opacity .5s ease,transform .5s ease;}
+.rise.in{opacity:1;transform:none;}
+
+/* ============================================================
+   GLASS
+   ============================================================ */
+.glass{background:var(--surf-1);border:1px solid var(--edge);border-radius:var(--r-lg);
+  box-shadow:var(--shadow-card);}
+.hero{position:relative;overflow:hidden;padding:20px;border-radius:var(--r-lg);margin-bottom:14px;
+  background:linear-gradient(160deg,var(--surf-3),var(--surf-1));
+  border:1px solid var(--edge);
+  backdrop-filter:blur(24px) saturate(115%);-webkit-backdrop-filter:blur(24px) saturate(115%);
+  box-shadow:var(--shadow-lift);}
+.hero .eyebrow{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-tertiary);}
+.hero .figure{font-family:"Bricolage Grotesque";font-weight:800;font-size:46px;line-height:1;margin:6px 0 2px;letter-spacing:-.03em;}
+.hero .sub{color:var(--text-secondary);font-size:13px;}
+.hero .split{display:flex;gap:18px;margin-top:14px;padding-top:14px;border-top:1px solid var(--hairline);}
+.hero .split div{flex:1;}
+.hero .split b{display:block;font-family:"Bricolage Grotesque";font-size:22px;font-weight:800;}
+.hero .split span{font-size:11px;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:.08em;}
+
+h2.sec{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-tertiary);
+  margin:24px 0 10px;font-family:"Instrument Sans";font-weight:600;}
+p.note{color:var(--text-secondary);font-size:13px;margin-bottom:12px;}
+
+/* ============================================================
+   TICKER TAPE
+   ============================================================ */
+.tape{overflow:hidden;margin:0 -14px 14px;position:relative;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);}
+.tape-run{display:flex;width:max-content;animation:tape 34s linear infinite;}
+.tape.slow .tape-run{animation-duration:52s;}
+.tape:hover .tape-run,.tape:active .tape-run{animation-play-state:paused;}
+@keyframes tape{to{transform:translateX(-50%)}}
+.tick{display:flex;gap:7px;align-items:baseline;padding:0 15px;font-size:12px;white-space:nowrap;}
+.tick b{font-weight:600;color:var(--text-primary);}
+.tick i{font-style:normal;color:var(--text-tertiary);font-family:"IBM Plex Mono";}
+.tick em{font-style:normal;font-family:"IBM Plex Mono";font-size:11px;}
+.tick em.up{color:var(--ok);} .tick em.dn{color:var(--alert);} .tick em.flat{color:var(--text-tertiary);}
+
+/* ============================================================
+   SCAN CONTROLS
+   ============================================================ */
+.inrow{display:flex;gap:8px;margin-bottom:10px;}
+.inrow input{flex:1;padding:14px 14px;font:600 17px "IBM Plex Mono",monospace;
+  border:1px solid var(--hairline);border-radius:var(--r-md);
+  background:var(--surf-2);color:var(--text-primary);}
+.inrow input::placeholder{color:var(--text-tertiary);opacity:.7;}
+.btn{padding:13px 18px;border:0;border-radius:var(--r-md);cursor:pointer;
+  font:600 13px "Instrument Sans",sans-serif;letter-spacing:.04em;
+  background:linear-gradient(120deg,var(--c-300),var(--gold));color:var(--c-900);}
+.btn.ghost{background:var(--surf-2);color:var(--text-primary);border:1px solid var(--edge);}
+.btn.wide{width:100%;margin-bottom:10px;}
+#reader{border-radius:var(--r-md);overflow:hidden;margin-bottom:12px;background:#000;display:none;border:1px solid var(--hairline);}
+.notice{display:none;background:var(--surf-3);border:1px solid var(--alert);
+  border-radius:var(--r-md);padding:11px 13px;font-size:13px;margin-bottom:12px;color:var(--text-secondary);}
+
+/* ============================================================
+   WAYBILL CARD
+   ============================================================ */
+.wb{position:relative;overflow:hidden;border-radius:var(--r-lg);margin-bottom:14px;
+  background:linear-gradient(165deg,var(--surf-3),var(--surf-1));
+  border:1px solid var(--edge);box-shadow:var(--shadow-card);}
+.wb-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+  padding:13px 16px;border-bottom:1px solid var(--hairline);}
+.wb-top .no{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:var(--text-tertiary);}
+.wb-top .no b{display:block;font-family:"IBM Plex Mono";font-size:17px;color:var(--text-primary);letter-spacing:0;}
+.wb-top .no b i{font-style:normal;color:var(--c-900);background:linear-gradient(120deg,var(--c-300),var(--gold));
+  padding:1px 4px;border-radius:5px;margin-right:2px;}
+.wb-top .no small{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ok);margin-top:3px;font-weight:600;}
+.wb-top .svc{text-align:right;font-size:11px;color:var(--text-tertiary);line-height:1.5;}
+
+.count{padding:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.count .n{font-family:"Bricolage Grotesque";font-weight:800;font-size:44px;line-height:1;letter-spacing:-.03em;}
+.count .n s{text-decoration:none;font-size:17px;color:var(--text-tertiary);margin:0 5px;}
+.count .state{text-align:right;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;}
+.count.partial .n{color:var(--warn);} .count.partial .state{color:var(--warn);}
+.count.full .n{color:var(--ok);} .count.full .state{color:var(--ok);}
+.count.zero .n{color:var(--text-tertiary);} .count.zero .state{color:var(--text-tertiary);}
+
+.meter{height:7px;margin:0 16px 14px;border-radius:999px;background:var(--surf-raise);overflow:hidden;}
+.meter i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--c-500),var(--gold));
+  transition:width .45s cubic-bezier(.22,1,.36,1);}
+.meter.full i{background:linear-gradient(90deg,var(--c-300),var(--gold));}
+
+.lane{padding:0 16px 12px;font-size:14px;line-height:1.55;}
+.lane .lbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-tertiary);}
+.lane .to{font-weight:600;font-size:16px;}
+.lane .hop{color:var(--ok);font-family:"IBM Plex Mono";font-size:12px;margin:4px 0;}
+
+.bay{margin:0 16px 14px;padding:11px 14px;border-radius:var(--r-md);
+  background:linear-gradient(120deg,var(--c-300),var(--gold));color:var(--c-900);}
+.bay span{display:block;font-size:9px;letter-spacing:.16em;text-transform:uppercase;opacity:.72;}
+.bay b{font-family:"Bricolage Grotesque";font-weight:800;font-size:19px;letter-spacing:-.01em;}
+
+.flag{margin:0 16px 14px;padding:10px 14px;border-radius:var(--r-md);
+  background:var(--surf-3);border:1px solid var(--alert);
+  font-size:12px;font-weight:600;color:var(--text-primary);letter-spacing:.03em;}
+
+.specs{padding:0 16px 12px;font-size:12px;color:var(--text-secondary);line-height:1.7;}
+.specs b{color:var(--text-primary);font-family:"IBM Plex Mono";}
+.wb svg{display:block;margin:2px auto 0;max-width:88%;}
+.wb .num{text-align:center;padding:0 16px 14px;font-family:"IBM Plex Mono";font-size:13px;color:var(--text-secondary);}
+.wb .log{border-top:1px solid var(--hairline);padding:11px 16px;font-family:"IBM Plex Mono";font-size:11px;color:var(--text-tertiary);}
+.wb .log div{padding:1.5px 0;}
+.wb .log div.hit{color:var(--ok);}
+
+/* ============================================================
+   ROWS / LISTS
+   ============================================================ */
+.row{display:flex;align-items:center;gap:12px;padding:13px 14px;margin-bottom:8px;
+  border-radius:var(--r-md);background:var(--surf-1);border:1px solid var(--edge);}
+.row .grow{flex:1;min-width:0;}
+.row b{display:block;font-size:14px;font-weight:600;}
+.row small{display:block;font-size:11.5px;color:var(--text-tertiary);margin-top:2px;}
+.row.tap{cursor:pointer;transition:background .18s,transform .12s;}
+.row.tap:active{transform:scale(.985);background:var(--surf-raise);}
+
+.pill{flex:0 0 auto;padding:4px 10px;border-radius:999px;font:600 10px "IBM Plex Mono";
+  letter-spacing:.06em;border:1px solid var(--edge);color:var(--text-secondary);background:var(--surf-raise);}
+.pill.ok{background:var(--chip-ok);color:var(--c-900);border-color:var(--chip-ok);}
+.pill.warn{background:var(--chip-warn);color:var(--c-900);border-color:var(--chip-warn);}
+.pill.alert{background:var(--chip-alert);color:var(--c-900);border-color:var(--chip-alert);}
+.pill.idle{opacity:.6;}
+
+.bayhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  margin:20px 0 9px;padding:8px 13px;border-radius:var(--r-sm);
+  background:var(--surf-2);border-left:3px solid var(--c-300);}
+.bayhead b{font-family:"Bricolage Grotesque";font-weight:800;font-size:15px;}
+.bayhead span{font-family:"IBM Plex Mono";font-size:11px;color:var(--text-tertiary);}
+
+/* ============================================================
+   THE PILE — sticky cascading cards
+   ============================================================ */
+.pile{position:relative;}
+.pile-item{position:sticky;margin-bottom:14px;will-change:transform;}
+.pile-card{position:relative;overflow:hidden;border-radius:26px;padding:18px;
+  background:linear-gradient(160deg,var(--surf-3),var(--surf-1));
+  border:1px solid var(--edge);box-shadow:var(--shadow-card);
+  transform-origin:50% 0;}
+.pile-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:var(--c-900);opacity:calc(var(--shade,0) * .5);}
+.pile-card .kicker{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-tertiary);}
+.pile-card h3{font-size:23px;margin:5px 0 4px;}
+.pile-card p{font-size:13px;color:var(--text-secondary);}
+.pile-card .stat{display:flex;gap:16px;margin-top:14px;}
+.pile-card .stat b{font-family:"Bricolage Grotesque";font-size:24px;font-weight:800;display:block;}
+.pile-card .stat span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-tertiary);}
+
+/* ============================================================
+   RAIL — horizontal snap
+   ============================================================ */
+.rail{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;
+  margin:0 -14px 4px;padding:2px 14px 12px;scrollbar-width:none;}
+.rail::-webkit-scrollbar{display:none;}
+.rail-card{flex:0 0 172px;scroll-snap-align:start;padding:15px;border-radius:var(--r-md);
+  background:var(--surf-2);border:1px solid var(--edge);}
+.rail-card .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-tertiary);}
+.rail-card b{display:block;font-family:"Bricolage Grotesque";font-size:26px;font-weight:800;margin:5px 0 1px;}
+.rail-card small{font-size:11px;color:var(--text-secondary);}
+
+/* ============================================================
+   LOCATION GROUPS
+   ============================================================ */
+.seg{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none;}
+.seg::-webkit-scrollbar{display:none;}
+.seg button{flex:0 0 auto;padding:7px 14px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--hairline);background:var(--surf-2);color:var(--text-secondary);
+  font:600 12px "Instrument Sans",sans-serif;}
+.seg button.on{background:linear-gradient(120deg,var(--c-300),var(--gold));color:var(--c-900);border-color:var(--c-300);}
+
+.grp{margin:22px 0 10px;display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+  padding:10px 14px;border-radius:var(--r-md);background:var(--surf-2);
+  border-left:3px solid var(--c-300);position:sticky;top:0;z-index:5;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
+.grp .t{font-family:"Bricolage Grotesque";font-weight:800;font-size:17px;letter-spacing:-.01em;}
+.grp .t small{display:block;font-family:"Instrument Sans";font-weight:400;font-size:10px;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--text-tertiary);margin-top:2px;}
+.grp .n{font-family:"IBM Plex Mono";font-size:11px;color:var(--text-tertiary);text-align:right;white-space:nowrap;}
+
+.chain-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;
+  font:600 9px "IBM Plex Mono";letter-spacing:.06em;background:var(--surf-raise);
+  border:1px solid var(--hairline);color:var(--text-tertiary);vertical-align:middle;}
+
+.chev{flex:0 0 auto;color:var(--text-tertiary);font-size:17px;line-height:1;}
+
+/* ============================================================
+   DETAIL SHEET
+   ============================================================ */
+#scrim{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);
+  opacity:0;pointer-events:none;transition:opacity .28s ease;}
+#scrim.open{opacity:1;pointer-events:auto;}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:71;max-height:86dvh;overflow-y:auto;
+  border-radius:26px 26px 0 0;padding:8px 16px calc(26px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,var(--surf-3),var(--surf-1));
+  border-top:1px solid var(--edge);box-shadow:0 -18px 50px rgba(0,0,0,.5);
+  transform:translateY(102%);transition:transform .34s cubic-bezier(.22,1,.36,1);}
+#sheet.open{transform:none;}
+@media (min-width:620px){#sheet{left:50%;transform:translate(-50%,102%);width:600px;
+  border-radius:26px;bottom:24px;} #sheet.open{transform:translate(-50%,0);} }
+.grip{width:38px;height:4px;border-radius:999px;background:var(--hairline);margin:6px auto 14px;}
+.sheet-title{font-family:"Bricolage Grotesque";font-weight:800;font-size:25px;line-height:1.1;letter-spacing:-.02em;}
+.sheet-sub{color:var(--text-secondary);font-size:13px;margin-top:5px;}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--hairline);font-size:13.5px;}
+.kv:last-of-type{border-bottom:0;}
+.kv span{color:var(--text-tertiary);flex:0 0 auto;}
+.kv b{text-align:right;font-weight:600;}
+.week{display:flex;gap:5px;margin:14px 0 4px;}
+.week i{flex:1;text-align:center;padding:8px 0 7px;border-radius:10px;font-style:normal;
+  font:600 11px "IBM Plex Mono";background:var(--surf-raise);color:var(--text-tertiary);
+  border:1px solid var(--hairline);}
+.week i.on{background:linear-gradient(120deg,var(--c-300),var(--gold));color:var(--c-900);border-color:var(--c-300);}
+.week i.today{outline:2px solid var(--focus-ring);outline-offset:1px;}
+.sheet-actions{display:flex;gap:8px;margin-top:16px;}
+.sheet-actions .btn{flex:1;text-align:center;}
+.sibs{margin-top:6px;}
+.sib{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;margin-top:6px;
+  border-radius:12px;background:var(--surf-2);border:1px solid var(--hairline);
+  font-size:12.5px;cursor:pointer;}
+.sib b{font-weight:600;}
+.sib span{color:var(--text-tertiary);font-family:"IBM Plex Mono";font-size:11px;}
+
+.warnbar{margin-bottom:14px;padding:11px 14px;border-radius:var(--r-md);
+  background:var(--surf-3);border:1px solid var(--alert);font-size:12.5px;color:var(--text-secondary);}
+.warnbar b{color:var(--text-primary);display:block;margin-bottom:3px;}
+
+@media (prefers-reduced-motion:reduce){
+  #sheet{transition:none;} #scrim{transition:none;}
+  #aurora i{animation:none!important;}
+  .tape-run{animation:none!important;}
+  .rise{opacity:1;transform:none;transition:none;}
+}
+@media print{header,nav,#aurora,#stars,#prog,.no-print{display:none!important;}
+  body{background:#fff;color:#000;} .wb{break-inside:avoid;border:1px solid #000;background:#fff;}}
+</style>
+</head>
+<body>
+<div id="prog"></div>
+<div id="aurora"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
+<div id="veil"></div>
+<div id="stars"></div>
+
+<header>
+  <div class="brand">
+    <h1>PCX <em>Scan</em></h1>
+    <div class="brand-right">
+      <div class="depot">Peace Country Express<br>Grande Prairie HQ</div>
+      <button id="themeBtn" class="theme-btn" onclick="toggleTheme()" aria-label="Switch colour mode">&#9681;</button>
+    </div>
+  </div>
+  <div class="daybar" id="daybar"></div>
+</header>
+
+<main>
+  <section class="screen on" id="sc-scan"></section>
+  <section class="screen" id="sc-accounts"></section>
+  <section class="screen" id="sc-bays"></section>
+  <section class="screen" id="sc-net"></section>
+</main>
+
+<div id="scrim" onclick="closeSheet()"></div>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="Account detail">
+  <div class="grip"></div>
+  <div id="sheetBody"></div>
+</div>
+
+<nav>
+  <button class="on" id="nv-scan"     onclick="go('scan')"><b>&#9906;</b>Scan</button>
+  <button          id="nv-accounts" onclick="go('accounts')"><b>&#9707;</b>Accounts</button>
+  <button          id="nv-bays"     onclick="go('bays')"><b>&#9776;</b>Bays</button>
+  <button          id="nv-net"      onclick="go('net')"><b>&#9678;</b>Network</button>
+</nav>
+
+<script>
+"use strict";
+
+/* ============================================================
+   DEPOT NETWORK — three terminals, two corridors
+   ============================================================ */
+var DEPOTS = [
+  { code:"GP",  name:"Grande Prairie",  role:"Head office / hub", addr:"Clairmont industrial", km:0,   lanes:"Sorts every lane; serves Sexsmith, Beaverlodge, Wembley, Valleyview" },
+  { code:"EDM", name:"Edmonton",        role:"South terminal",    addr:"11550 154 St NW",      km:465, lanes:"Hwy 43 line-haul via Whitecourt and Fox Creek" },
+  { code:"FSJ", name:"Fort St John",    role:"BC terminal",       addr:"Alaska Rd N",          km:207, lanes:"Serves Dawson Creek, Chetwynd, Taylor and FSJ" }
+];
+
+var CITY_DEPOT = {
+  "Beaverlodge":"GP",
+  "Calgary":"EDM",
+  "Chetwynd":"FSJ",
+  "Clairmont":"GP",
+  "Dawson Creek":"FSJ",
+  "Edmonton":"EDM",
+  "Fairview":"PR",
+  "Fort St John":"FSJ",
+  "Fox Creek":"EDM",
+  "Grande Prairie":"GP",
+  "High Prairie":"PR",
+  "Hudsons Hope":"FSJ",
+  "Hythe":"GP",
+  "Peace River":"PR",
+  "Pouce Coupe":"FSJ",
+  "Rycroft":"PR",
+  "Sexsmith":"GP",
+  "Spirit River":"PR",
+  "Taylor":"FSJ",
+  "Tumbler Ridge":"FSJ",
+  "Valleyview":"GP",
+  "Wembley":"GP",
+  "Whitecourt":"EDM"
+};
+
+/* ============================================================
+   ROUTE CODES — the first two digits of every PCX number
+     digit 1 = terminal  1 GP hub, 2 Edmonton, 3 Fort St John, 4 Peace River
+     digit 2 = town on that run, hub outward
+   Account codes are 5 digits, waybills are 6, so the length
+   tells them apart. No customer phone numbers are stored.
+   ============================================================ */
+var ROUTE_CODE = {
+  "Grande Prairie":"10",
+  "Clairmont":"11",
+  "Sexsmith":"12",
+  "Beaverlodge":"13",
+  "Wembley":"14",
+  "Hythe":"15",
+  "Valleyview":"16",
+  "Fox Creek":"20",
+  "Whitecourt":"21",
+  "Edmonton":"22",
+  "Calgary":"23",
+  "Dawson Creek":"30",
+  "Fort St John":"31",
+  "Chetwynd":"32",
+  "Taylor":"33",
+  "Tumbler Ridge":"34",
+  "Pouce Coupe":"35",
+  "Hudsons Hope":"36",
+  "Spirit River":"40",
+  "Rycroft":"41",
+  "Fairview":"42",
+  "Peace River":"43",
+  "High Prairie":"44"
+};
+
+var CODE_CITY = {
+  "10":"Grande Prairie",
+  "11":"Clairmont",
+  "12":"Sexsmith",
+  "13":"Beaverlodge",
+  "14":"Wembley",
+  "15":"Hythe",
+  "16":"Valleyview",
+  "20":"Fox Creek",
+  "21":"Whitecourt",
+  "22":"Edmonton",
+  "23":"Calgary",
+  "30":"Dawson Creek",
+  "31":"Fort St John",
+  "32":"Chetwynd",
+  "33":"Taylor",
+  "34":"Tumbler Ridge",
+  "35":"Pouce Coupe",
+  "36":"Hudsons Hope",
+  "40":"Spirit River",
+  "41":"Rycroft",
+  "42":"Fairview",
+  "43":"Peace River",
+  "44":"High Prairie"
+};
+
+var DEPOT_NAME = {
+  "GP":"Grande Prairie",
+  "EDM":"Edmonton",
+  "FSJ":"Fort St John",
+  "PR":"Peace River"
+};
+
+/* ============================================================
+   THE RUN BOARD — which corridors roll on which days
+   ============================================================ */
+var RUN_OF_CITY = {
+  "Beaverlodge":"North",
+  "Calgary":"East",
+  "Chetwynd":"BC",
+  "Clairmont":"GP city",
+  "Dawson Creek":"BC",
+  "Edmonton":"East",
+  "Fairview":"Peace",
+  "Fort St John":"BC",
+  "Fox Creek":"East",
+  "Grande Prairie":"GP city",
+  "High Prairie":"Peace",
+  "Hudsons Hope":"BC",
+  "Hythe":"North",
+  "Peace River":"Peace",
+  "Pouce Coupe":"BC",
+  "Rycroft":"Peace",
+  "Sexsmith":"North",
+  "Spirit River":"Peace",
+  "Taylor":"BC",
+  "Tumbler Ridge":"BC",
+  "Valleyview":"North",
+  "Wembley":"North",
+  "Whitecourt":"East"
+};
+
+var DAY_RUNS = {
+  0: [],
+  1: ["BC","Peace"],
+  2: ["GP city"],
+  3: ["East","North"],
+  4: ["BC","Peace"],
+  5: ["GP city","East"],
+  6: []
+};
+
+/* the sorting wall at GP, in the order the labels hang */
+var BAY_ORDER = ["Auto Trac","Sean Sargent","Nissan","GP Auto North","Integra Tire","Ken Sargent","Honda","Mazda","Fountain Tire","Protec","Tiresmith","Windsor Ford","Fountain Tire Truck","Nor-Lan","Mitsubishi","Subaru","Volkswagen","GP Chrysler","Hyundai","Wheaton Chev","Next Level","Alpha Kustoms","Canada Customs","Grizzly Truck","Tirepro","Kal Tire","Quick Lube","Collision","Powersports","Ag","Oilfield","Industrial","Fabrication","Trades","Heavy Equip","Medical","Retail","Prairie Mall","Line-haul North","Line-haul East","Line-haul BC","Line-haul Peace"];
+
+var DAY_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+/* ============================================================
+   ACCOUNT DATABASE — who ships with us and how often
+   days     : weekday numbers the account is scheduled (0 Sun .. 6 Sat)
+   pieces   : the piece count we expect on a scheduled day
+   Real businesses on our lanes. No customer phone numbers or
+   addresses are stored anywhere: the barcode encodes a PCX
+   account code instead.
+   ============================================================ */
+var ACCOUNTS = [
+  {name:"Great Canadian Oil Change Resources Rd",    code:"10001", city:"Grande Prairie", bay:"Quick Lube", kind:"Quick lube", days:[2,5], pieces:9, cargo:"Bulk motor oil and filters", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Great Canadian Oil Change"},
+  {name:"Great Canadian Oil Change 100 Ave",         code:"10002", city:"Grande Prairie", bay:"Quick Lube", kind:"Quick lube", days:[2,5], pieces:8, cargo:"Bulk motor oil and filters", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Great Canadian Oil Change"},
+  {name:"Jiffy Lube 101 Ave",                        code:"10003", city:"Grande Prairie", bay:"Quick Lube", kind:"Quick lube", days:[2,5], pieces:9, cargo:"Bulk oil, filters, wipers", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Jiffy Lube"},
+  {name:"Jiffy Lube Highland",                       code:"10004", city:"Grande Prairie", bay:"Quick Lube", kind:"Quick lube", days:[2,5], pieces:7, cargo:"Bulk oil and filters", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Jiffy Lube"},
+  {name:"Lube City 100 Street",                      code:"10005", city:"Grande Prairie", bay:"Quick Lube", kind:"Quick lube", days:[2,5], pieces:8, cargo:"Bulk oil, filters, tires", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Lube City"},
+  {name:"Lube City 82 Avenue",                       code:"10006", city:"Grande Prairie", bay:"Quick Lube", kind:"Quick lube", days:[2,5], pieces:7, cargo:"Bulk oil, filters, tires", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Lube City"},
+  {name:"Mike's Lube n Clean",                       code:"10007", city:"Grande Prairie", bay:"Quick Lube", kind:"Quick lube", days:[2,5], pieces:5, cargo:"Bulk oil and detail supplies", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Mike's Lube n Clean"},
+  {name:"Quick Lane Grande Prairie",                 code:"10008", city:"Grande Prairie", bay:"Quick Lube", kind:"Quick lube", days:[2,5], pieces:6, cargo:"Oil, filters, tires", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Quick Lane Grande Prairie"},
+  {name:"Nor-Lan Quick Lube",                        code:"11001", city:"Clairmont", bay:"Nor-Lan", kind:"Quick lube", days:[2,5], pieces:5, cargo:"Dealer oil and filters", shipper:"Gregg Distributors", origin:"Edmonton", klass:"hazmat", chain:"Nor-Lan Quick Lube"},
+  {name:"Lube City Whitecourt",                      code:"21001", city:"Whitecourt", bay:"Line-haul East", kind:"Quick lube", days:[3,5], pieces:6, cargo:"Bulk oil, filters, tires", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Lube City"},
+  {name:"Great Canadian Oil Change 8th St",          code:"30001", city:"Dawson Creek", bay:"Line-haul BC", kind:"Quick lube", days:[1,4], pieces:7, cargo:"Bulk motor oil and filters", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Great Canadian Oil Change"},
+  {name:"Great Canadian Oil Change Alaska Ave",      code:"30002", city:"Dawson Creek", bay:"Line-haul BC", kind:"Quick lube", days:[1,4], pieces:6, cargo:"Bulk motor oil and filters", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Great Canadian Oil Change"},
+  {name:"Great Canadian Oil Change Fort St John",    code:"31001", city:"Fort St John", bay:"Line-haul BC", kind:"Quick lube", days:[1,4], pieces:7, cargo:"Bulk motor oil and filters", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Great Canadian Oil Change"},
+  {name:"Mobil 1 Lube Express",                      code:"31002", city:"Fort St John", bay:"Line-haul BC", kind:"Quick lube", days:[1,4], pieces:6, cargo:"Bulk oil, filters, wash chemical", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Mobil 1 Lube Express"},
+  {name:"Jiffy Lube Fort St John",                   code:"31003", city:"Fort St John", bay:"Line-haul BC", kind:"Quick lube", days:[1,4], pieces:6, cargo:"Bulk oil and filters", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Jiffy Lube"},
+  {name:"Great Canadian Oil Change Chetwynd",        code:"32001", city:"Chetwynd", bay:"Line-haul BC", kind:"Quick lube", days:[1,4], pieces:5, cargo:"Bulk motor oil and filters", shipper:"Wakefield Canada", origin:"Edmonton", klass:"hazmat", chain:"Great Canadian Oil Change"},
+  {name:"Tiresmith Trail Tire",                      code:"10009", city:"Grande Prairie", bay:"Tiresmith", kind:"Tire shop", days:[2,5], pieces:24, cargo:"Tire orders", shipper:"Groupe Touchette", origin:"Edmonton", klass:"oversize", chain:"Tiresmith Trail Tire"},
+  {name:"Tire Pro",                                  code:"10010", city:"Grande Prairie", bay:"Tirepro", kind:"Tire shop", days:[2,5], pieces:16, cargo:"All-season tires", shipper:"Groupe Touchette", origin:"Edmonton", klass:"oversize", chain:"Tire Pro"},
+  {name:"Integra Tire Grande Prairie",               code:"10011", city:"Grande Prairie", bay:"Integra Tire", kind:"Tire shop", days:[2,5], pieces:12, cargo:"Michelin tires", shipper:"Groupe Touchette", origin:"Edmonton", klass:"oversize", chain:"Integra Tire"},
+  {name:"Kal Tire Grande Prairie",                   code:"10012", city:"Grande Prairie", bay:"Kal Tire", kind:"Tire shop", days:[2,5], pieces:20, cargo:"Tire orders", shipper:"North Country Tire", origin:"Edmonton", klass:"oversize", chain:"Kal Tire"},
+  {name:"Fountain Tire 100 St",                      code:"10013", city:"Grande Prairie", bay:"Fountain Tire", kind:"Tire shop", days:[2,5], pieces:14, cargo:"Tires and valves", shipper:"Thor Tire Distributors", origin:"Edmonton", klass:"oversize", chain:"Fountain Tire"},
+  {name:"Fountain Tire 156 Ave",                     code:"11002", city:"Clairmont", bay:"Fountain Tire Truck", kind:"Truck tire", days:[2,5], pieces:8, cargo:"Commercial truck tires", shipper:"Thor Tire Distributors", origin:"Edmonton", klass:"oversize", chain:"Fountain Tire"},
+  {name:"OK Tire & Auto North",                      code:"10014", city:"Grande Prairie", bay:"Protec", kind:"Tire shop", days:[2,5], pieces:10, cargo:"Tires and rims", shipper:"North Country Tire", origin:"Edmonton", klass:"oversize", chain:"OK Tire"},
+  {name:"OK Tire Commercial 109 St",                 code:"10015", city:"Grande Prairie", bay:"Protec", kind:"Truck tire", days:[2,5], pieces:12, cargo:"Commercial tires", shipper:"North Country Tire", origin:"Edmonton", klass:"oversize", chain:"OK Tire"},
+  {name:"Majestic Tire Distributors",                code:"10016", city:"Grande Prairie", bay:"Industrial", kind:"Tire wholesale", days:[2,5], pieces:18, cargo:"Wholesale tire stock", shipper:"Groupe Touchette", origin:"Edmonton", klass:"oversize", chain:"Majestic Tire Distributors"},
+  {name:"Cap-it Grande Prairie",                     code:"10017", city:"Grande Prairie", bay:"Alpha Kustoms", kind:"Truck accessories", days:[2,5], pieces:7, cargo:"Accessories and liners", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"Cap-it Grande Prairie"},
+  {name:"Fountain Tire Valleyview",                  code:"16001", city:"Valleyview", bay:"Line-haul North", kind:"Tire shop", days:[3], pieces:9, cargo:"Tires, oil, batteries", shipper:"Thor Tire Distributors", origin:"Edmonton", klass:"oversize", chain:"Fountain Tire"},
+  {name:"Fountain Tire Whitecourt",                  code:"21002", city:"Whitecourt", bay:"Line-haul East", kind:"Tire shop", days:[3,5], pieces:12, cargo:"Tires and valves", shipper:"Thor Tire Distributors", origin:"Edmonton", klass:"oversize", chain:"Fountain Tire"},
+  {name:"Kal Tire Whitecourt",                       code:"21003", city:"Whitecourt", bay:"Line-haul East", kind:"Tire shop", days:[3,5], pieces:14, cargo:"Tire orders", shipper:"North Country Tire", origin:"Edmonton", klass:"oversize", chain:"Kal Tire"},
+  {name:"Integra Tire Fox Creek",                    code:"20001", city:"Fox Creek", bay:"Line-haul East", kind:"Tire shop", days:[3,5], pieces:10, cargo:"Michelin tires", shipper:"Groupe Touchette", origin:"Edmonton", klass:"oversize", chain:"Integra Tire"},
+  {name:"Kal Tire Dawson Creek",                     code:"30003", city:"Dawson Creek", bay:"Line-haul BC", kind:"Tire shop", days:[1,4], pieces:18, cargo:"Tire orders", shipper:"North Country Tire", origin:"Edmonton", klass:"oversize", chain:"Kal Tire"},
+  {name:"Fountain Tire Dawson Creek",                code:"30004", city:"Dawson Creek", bay:"Line-haul BC", kind:"Tire shop", days:[1,4], pieces:14, cargo:"Tires and valves", shipper:"Thor Tire Distributors", origin:"Edmonton", klass:"oversize", chain:"Fountain Tire"},
+  {name:"Integra Tire Dawson Creek",                 code:"30005", city:"Dawson Creek", bay:"Line-haul BC", kind:"Tire shop", days:[1,4], pieces:10, cargo:"Michelin tires", shipper:"Groupe Touchette", origin:"Edmonton", klass:"oversize", chain:"Integra Tire"},
+  {name:"Integra Tire Fort St John",                 code:"31004", city:"Fort St John", bay:"Line-haul BC", kind:"Tire shop", days:[1,4], pieces:16, cargo:"Michelin tires", shipper:"Groupe Touchette", origin:"Edmonton", klass:"oversize", chain:"Integra Tire"},
+  {name:"Kal Tire Fort St John",                     code:"31005", city:"Fort St John", bay:"Line-haul BC", kind:"Tire shop", days:[1,4], pieces:20, cargo:"Tire orders", shipper:"North Country Tire", origin:"Edmonton", klass:"oversize", chain:"Kal Tire"},
+  {name:"OK Tire Fort St John",                      code:"31006", city:"Fort St John", bay:"Line-haul BC", kind:"Tire shop", days:[1,4], pieces:12, cargo:"Tires and rims", shipper:"Thor Tire Distributors", origin:"Edmonton", klass:"oversize", chain:"OK Tire"},
+  {name:"Fountain Tire Fort St John",                code:"31007", city:"Fort St John", bay:"Line-haul BC", kind:"Tire shop", days:[1,4], pieces:11, cargo:"Tires and valves", shipper:"Thor Tire Distributors", origin:"Edmonton", klass:"oversize", chain:"Fountain Tire"},
+  {name:"Tirecraft Fort St John",                    code:"31008", city:"Fort St John", bay:"Line-haul BC", kind:"Tire shop", days:[1,4], pieces:8, cargo:"Tire orders", shipper:"North Country Tire", origin:"Edmonton", klass:"oversize", chain:"Tirecraft"},
+  {name:"Tirecraft Chetwynd",                        code:"32002", city:"Chetwynd", bay:"Line-haul BC", kind:"Tire shop", days:[1,4], pieces:9, cargo:"Tire orders", shipper:"North Country Tire", origin:"Edmonton", klass:"oversize", chain:"Tirecraft"},
+  {name:"Kal Tire Chetwynd",                         code:"32003", city:"Chetwynd", bay:"Line-haul BC", kind:"Tire shop", days:[1,4], pieces:10, cargo:"Tire orders", shipper:"North Country Tire", origin:"Edmonton", klass:"oversize", chain:"Kal Tire"},
+  {name:"Kal Tire Peace River",                      code:"43001", city:"Peace River", bay:"Line-haul Peace", kind:"Tire shop", days:[1,4], pieces:12, cargo:"Tire orders", shipper:"North Country Tire", origin:"Edmonton", klass:"oversize", chain:"Kal Tire"},
+  {name:"Fountain Tire Peace River",                 code:"43002", city:"Peace River", bay:"Line-haul Peace", kind:"Tire shop", days:[1,4], pieces:10, cargo:"Tires and valves", shipper:"Thor Tire Distributors", origin:"Edmonton", klass:"oversize", chain:"Fountain Tire"},
+  {name:"OK Tire High Prairie",                      code:"44001", city:"High Prairie", bay:"Line-haul Peace", kind:"Tire shop", days:[1,4], pieces:8, cargo:"Tires and rims", shipper:"North Country Tire", origin:"Edmonton", klass:"oversize", chain:"OK Tire"},
+  {name:"Fountain Tire Fairview",                    code:"42001", city:"Fairview", bay:"Line-haul Peace", kind:"Tire shop", days:[1,4], pieces:7, cargo:"Tires and valves", shipper:"Thor Tire Distributors", origin:"Edmonton", klass:"oversize", chain:"Fountain Tire"},
+  {name:"Sean Sargent Toyota",                       code:"10018", city:"Grande Prairie", bay:"Sean Sargent", kind:"Dealership", days:[2,5], pieces:5, cargo:"Toyota parts", shipper:"Toyota Parts Western", origin:"Edmonton", klass:"parcel", chain:"Sean Sargent Toyota"},
+  {name:"Ken Sargent GMC Buick",                     code:"10019", city:"Grande Prairie", bay:"Ken Sargent", kind:"Dealership", days:[2,5], pieces:5, cargo:"GM parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Ken Sargent GMC Buick"},
+  {name:"Grande Prairie Nissan",                     code:"10020", city:"Grande Prairie", bay:"Nissan", kind:"Dealership", days:[2], pieces:4, cargo:"Nissan parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"parcel", chain:"Grande Prairie Nissan"},
+  {name:"Bannister GP Honda",                        code:"10021", city:"Grande Prairie", bay:"Honda", kind:"Dealership", days:[5], pieces:4, cargo:"Honda parts", shipper:"Bumper to Bumper WSI", origin:"Edmonton", klass:"parcel", chain:"Bannister"},
+  {name:"Wheaton Chevrolet",                         code:"10022", city:"Grande Prairie", bay:"Wheaton Chev", kind:"Dealership", days:[2,5], pieces:6, cargo:"Chev parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Wheaton Chevrolet"},
+  {name:"Nor-Lan Chrysler",                          code:"11003", city:"Clairmont", bay:"Nor-Lan", kind:"Dealership", days:[2,5], pieces:5, cargo:"Mopar parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Nor-Lan Chrysler"},
+  {name:"Grande Prairie Chrysler",                   code:"10023", city:"Grande Prairie", bay:"GP Chrysler", kind:"Dealership", days:[5], pieces:4, cargo:"Mopar parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"parcel", chain:"Grande Prairie Chrysler"},
+  {name:"Grande Prairie Subaru",                     code:"10024", city:"Grande Prairie", bay:"Subaru", kind:"Dealership", days:[2], pieces:3, cargo:"Subaru parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"parcel", chain:"Grande Prairie Subaru"},
+  {name:"Grande Prairie Volkswagen",                 code:"10025", city:"Grande Prairie", bay:"Volkswagen", kind:"Dealership", days:[5], pieces:3, cargo:"VW parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"parcel", chain:"Grande Prairie Volkswagen"},
+  {name:"Grande Prairie Hyundai",                    code:"10026", city:"Grande Prairie", bay:"Hyundai", kind:"Dealership", days:[2], pieces:4, cargo:"Hyundai parts", shipper:"Bumper to Bumper WSI", origin:"Edmonton", klass:"parcel", chain:"Grande Prairie Hyundai"},
+  {name:"Grande Prairie Mitsubishi",                 code:"10027", city:"Grande Prairie", bay:"Mitsubishi", kind:"Dealership", days:[5], pieces:3, cargo:"Mitsubishi parts", shipper:"Bumper to Bumper WSI", origin:"Edmonton", klass:"parcel", chain:"Grande Prairie Mitsubishi"},
+  {name:"Mazda of Grande Prairie",                   code:"10028", city:"Grande Prairie", bay:"Mazda", kind:"Dealership", days:[2], pieces:3, cargo:"Mazda parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"parcel", chain:"Mazda of Grande Prairie"},
+  {name:"Windsor Ford",                              code:"10029", city:"Grande Prairie", bay:"Windsor Ford", kind:"Dealership", days:[2,5], pieces:5, cargo:"Ford parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Windsor Ford"},
+  {name:"Murray GM Fort St John",                    code:"31009", city:"Fort St John", bay:"Line-haul BC", kind:"Dealership", days:[1,4], pieces:5, cargo:"GM parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Murray GM Fort St John"},
+  {name:"Bannister Ford Dawson Creek",               code:"30006", city:"Dawson Creek", bay:"Line-haul BC", kind:"Dealership", days:[1], pieces:4, cargo:"Ford parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Bannister"},
+  {name:"Bannister GM Dawson Creek",                 code:"30007", city:"Dawson Creek", bay:"Line-haul BC", kind:"Dealership", days:[4], pieces:4, cargo:"GM parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Bannister"},
+  {name:"Peace Country Toyota",                      code:"30008", city:"Dawson Creek", bay:"Line-haul BC", kind:"Dealership", days:[1], pieces:4, cargo:"Toyota parts", shipper:"Toyota Parts Western", origin:"Edmonton", klass:"parcel", chain:"Peace Country Toyota"},
+  {name:"Browns Chevrolet Dawson Creek",             code:"30009", city:"Dawson Creek", bay:"Line-haul BC", kind:"Dealership", days:[4], pieces:4, cargo:"Chev parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Browns Chevrolet Dawson Creek"},
+  {name:"Inland Auto Centre",                        code:"30010", city:"Dawson Creek", bay:"Line-haul BC", kind:"Dealership", days:[4], pieces:3, cargo:"Mixed parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"parcel", chain:"Inland Auto Centre"},
+  {name:"Mighty Peace Chevrolet",                    code:"43003", city:"Peace River", bay:"Line-haul Peace", kind:"Dealership", days:[4], pieces:4, cargo:"Chev parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Mighty Peace Chevrolet"},
+  {name:"Campbell Dodge Chrysler",                   code:"43004", city:"Peace River", bay:"Line-haul Peace", kind:"Dealership", days:[1], pieces:4, cargo:"Mopar parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Campbell Dodge Chrysler"},
+  {name:"Whitecourt Ford",                           code:"21004", city:"Whitecourt", bay:"Line-haul East", kind:"Dealership", days:[5], pieces:4, cargo:"Ford parts, bulk oil", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Whitecourt Ford"},
+  {name:"Smyl Chevrolet Whitecourt",                 code:"21005", city:"Whitecourt", bay:"Line-haul East", kind:"Dealership", days:[3], pieces:4, cargo:"ACDelco parts and oil", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Smyl Chevrolet Whitecourt"},
+  {name:"ABC Auto Repair and Body",                  code:"10030", city:"Grande Prairie", bay:"Auto Trac", kind:"Mechanic", days:[5], pieces:4, cargo:"Parts and body supplies", shipper:"NAPA Korol Automotive", origin:"Grande Prairie", klass:"parcel", chain:"ABC Auto Repair and Body"},
+  {name:"Auto-Trac Tire and Auto",                   code:"10031", city:"Grande Prairie", bay:"Auto Trac", kind:"Mechanic", days:[2], pieces:4, cargo:"Filters and fluids", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"parcel", chain:"Auto-Trac Tire and Auto"},
+  {name:"Grande Prairie Auto Repair North",          code:"10032", city:"Grande Prairie", bay:"Auto Trac", kind:"Mechanic", days:[5], pieces:4, cargo:"Shop parts and filters", shipper:"NAPA Korol Automotive", origin:"Grande Prairie", klass:"parcel", chain:"Grande Prairie Auto Repair"},
+  {name:"Grande Prairie Auto Repair South",          code:"10033", city:"Grande Prairie", bay:"Auto Trac", kind:"Mechanic", days:[2], pieces:3, cargo:"Shop parts and filters", shipper:"NAPA Korol Automotive", origin:"Grande Prairie", klass:"parcel", chain:"Grande Prairie Auto Repair"},
+  {name:"Accu-Tech Auto Centre",                     code:"10034", city:"Grande Prairie", bay:"Auto Trac", kind:"Mechanic", days:[5], pieces:4, cargo:"Brake and driveline parts", shipper:"NAPA Korol Automotive", origin:"Grande Prairie", klass:"parcel", chain:"Accu-Tech Auto Centre"},
+  {name:"First Auto Garage",                         code:"10035", city:"Grande Prairie", bay:"Auto Trac", kind:"Mechanic", days:[2], pieces:3, cargo:"Shop parts", shipper:"NAPA Korol Automotive", origin:"Grande Prairie", klass:"parcel", chain:"First Auto Garage"},
+  {name:"Muffler Man Mechanical",                    code:"10036", city:"Grande Prairie", bay:"Next Level", kind:"Exhaust and mechanical", days:[5], pieces:4, cargo:"Exhaust and mufflers", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"oversize", chain:"Muffler Man Mechanical"},
+  {name:"Advantage Brake and Muffler",               code:"10037", city:"Grande Prairie", bay:"Next Level", kind:"Exhaust and mechanical", days:[2], pieces:4, cargo:"Brake and exhaust parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"Advantage Brake and Muffler"},
+  {name:"Midas Grande Prairie",                      code:"10038", city:"Grande Prairie", bay:"Next Level", kind:"Mechanic", days:[2,5], pieces:5, cargo:"Brakes, exhaust, oil", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"Midas Grande Prairie"},
+  {name:"Freedom Automotive",                        code:"10039", city:"Grande Prairie", bay:"Auto Trac", kind:"Mechanic", days:[2], pieces:3, cargo:"Shop parts", shipper:"NAPA Korol Automotive", origin:"Grande Prairie", klass:"parcel", chain:"Freedom Automotive"},
+  {name:"Go Tech Automotive",                        code:"10040", city:"Grande Prairie", bay:"Auto Trac", kind:"Mechanic", days:[2], pieces:3, cargo:"Fleet service parts", shipper:"NAPA Korol Automotive", origin:"Grande Prairie", klass:"parcel", chain:"Go Tech Automotive"},
+  {name:"JTW Automotive",                            code:"10041", city:"Grande Prairie", bay:"Auto Trac", kind:"Mechanic", days:[5], pieces:3, cargo:"Shop parts", shipper:"NAPA Korol Automotive", origin:"Grande Prairie", klass:"parcel", chain:"JTW Automotive"},
+  {name:"Hometown Automotive",                       code:"10042", city:"Grande Prairie", bay:"Auto Trac", kind:"Mechanic", days:[2], pieces:3, cargo:"Shop parts and heaters", shipper:"NAPA Korol Automotive", origin:"Grande Prairie", klass:"parcel", chain:"Hometown Automotive"},
+  {name:"Blessed Automotive Repairs",                code:"10043", city:"Grande Prairie", bay:"Auto Trac", kind:"Mechanic", days:[5], pieces:3, cargo:"Shop parts", shipper:"NAPA Korol Automotive", origin:"Grande Prairie", klass:"parcel", chain:"Blessed Automotive Repairs"},
+  {name:"GP Auto North",                             code:"10044", city:"Grande Prairie", bay:"GP Auto North", kind:"Mechanic", days:[2], pieces:3, cargo:"Suspension and brakes", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"GP Auto North"},
+  {name:"Next Level Auto",                           code:"10045", city:"Grande Prairie", bay:"Next Level", kind:"Mechanic", days:[5], pieces:3, cargo:"Shop supplies", shipper:"Bumper to Bumper WSI", origin:"Edmonton", klass:"parcel", chain:"Next Level Auto"},
+  {name:"Commandeur Mechanical",                     code:"11004", city:"Clairmont", bay:"Nor-Lan", kind:"Mechanic", days:[5], pieces:3, cargo:"Shop parts", shipper:"NAPA Korol Automotive", origin:"Grande Prairie", klass:"parcel", chain:"Commandeur Mechanical"},
+  {name:"DMS Automotive",                            code:"11005", city:"Clairmont", bay:"Nor-Lan", kind:"Mechanic", days:[2], pieces:3, cargo:"Shop parts", shipper:"NAPA Korol Automotive", origin:"Grande Prairie", klass:"parcel", chain:"DMS Automotive"},
+  {name:"Bank Mechanical",                           code:"11006", city:"Clairmont", bay:"Grizzly Truck", kind:"Heavy repair", days:[2,5], pieces:5, cargo:"Heavy truck parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Bank Mechanical"},
+  {name:"Triple Threat Diesel",                      code:"11007", city:"Clairmont", bay:"Grizzly Truck", kind:"Diesel repair", days:[2,5], pieces:5, cargo:"Diesel and driveline parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Triple Threat Diesel"},
+  {name:"Wessons Automotive",                        code:"20002", city:"Fox Creek", bay:"Line-haul East", kind:"Mechanic", days:[3], pieces:3, cargo:"Shop parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"parcel", chain:"Wessons Automotive"},
+  {name:"Jims Heavy Equipment Repair",               code:"20003", city:"Fox Creek", bay:"Line-haul East", kind:"Heavy repair", days:[5], pieces:3, cargo:"Heavy repair parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Jims Heavy Equipment Repair"},
+  {name:"Whitecourt Auto Mall",                      code:"21006", city:"Whitecourt", bay:"Line-haul East", kind:"Mechanic", days:[5], pieces:4, cargo:"Shop parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"parcel", chain:"Whitecourt Auto Mall"},
+  {name:"Peace Autohouse",                           code:"12001", city:"Sexsmith", bay:"Line-haul North", kind:"Mechanic", days:[3], pieces:3, cargo:"Shop parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"parcel", chain:"Peace Autohouse"},
+  {name:"AB Automotive Wembley",                     code:"14001", city:"Wembley", bay:"Line-haul North", kind:"Mechanic", days:[3], pieces:3, cargo:"Shop parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"parcel", chain:"AB Automotive Wembley"},
+  {name:"United Spring and Brake",                   code:"30011", city:"Dawson Creek", bay:"Line-haul BC", kind:"Heavy repair", days:[1,4], pieces:5, cargo:"Springs and brake kits", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"United Spring and Brake"},
+  {name:"Bighorn Spring and Brake",                  code:"31010", city:"Fort St John", bay:"Line-haul BC", kind:"Heavy repair", days:[1,4], pieces:5, cargo:"Springs and driveline", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Bighorn Spring and Brake"},
+  {name:"NAPA Korol Automotive",                     code:"10046", city:"Grande Prairie", bay:"Industrial", kind:"Auto parts", days:[2,5], pieces:14, cargo:"NAPA parts and PBE", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"NAPA"},
+  {name:"Bumper to Bumper Grande Prairie",           code:"10047", city:"Grande Prairie", bay:"Industrial", kind:"Auto parts", days:[2,5], pieces:11, cargo:"Jobber parts", shipper:"Bumper to Bumper WSI", origin:"Edmonton", klass:"ltl", chain:"Bumper to Bumper Grande Prairie"},
+  {name:"Pats Auto Supply",                          code:"10048", city:"Grande Prairie", bay:"Industrial", kind:"Auto parts", days:[2,5], pieces:9, cargo:"Jobber parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"Pats Auto Supply"},
+  {name:"Total Parts Supply",                        code:"10049", city:"Grande Prairie", bay:"Industrial", kind:"Auto parts", days:[2,5], pieces:8, cargo:"Jobber parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"Total Parts Supply"},
+  {name:"Action Car and Truck Accessories",          code:"10050", city:"Grande Prairie", bay:"Alpha Kustoms", kind:"Truck accessories", days:[2,5], pieces:7, cargo:"Accessories and hitches", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"Action Car and Truck Accessories"},
+  {name:"BCM Customs",                               code:"10051", city:"Grande Prairie", bay:"Alpha Kustoms", kind:"Custom and tire", days:[2,5], pieces:9, cargo:"Wheels and lift kits", shipper:"Groupe Touchette", origin:"Edmonton", klass:"oversize", chain:"BCM Customs"},
+  {name:"Alpha Kustoms",                             code:"10052", city:"Grande Prairie", bay:"Alpha Kustoms", kind:"Fabrication", days:[5], pieces:4, cargo:"Custom fabrication", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"Alpha Kustoms"},
+  {name:"NAPA Auto Parts Valleyview",                code:"16002", city:"Valleyview", bay:"Line-haul North", kind:"Auto parts", days:[3], pieces:6, cargo:"NAPA parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"NAPA"},
+  {name:"Hi-Line Distributors",                      code:"16003", city:"Valleyview", bay:"Line-haul North", kind:"Auto parts", days:[3], pieces:6, cargo:"Auto and heavy parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"Hi-Line Distributors"},
+  {name:"NAPA Ideal Automotive Whitecourt",          code:"21007", city:"Whitecourt", bay:"Line-haul East", kind:"Auto parts", days:[3,5], pieces:7, cargo:"NAPA parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"NAPA"},
+  {name:"Fosters Agri-World Beaverlodge",            code:"13001", city:"Beaverlodge", bay:"Line-haul North", kind:"Farm dealer", days:[3], pieces:7, cargo:"NAPA and ag parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"Fosters"},
+  {name:"NAPA Gear-O-Rama Chetwynd",                 code:"32004", city:"Chetwynd", bay:"Line-haul BC", kind:"Auto parts", days:[1,4], pieces:6, cargo:"NAPA parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"NAPA"},
+  {name:"Gear-O-Rama Supply Dawson Creek",           code:"30012", city:"Dawson Creek", bay:"Line-haul BC", kind:"Truck parts", days:[1,4], pieces:7, cargo:"International truck parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Gear-O-Rama Supply Dawson Creek"},
+  {name:"Peace Auto Supply NAPA",                    code:"43005", city:"Peace River", bay:"Line-haul Peace", kind:"Auto parts", days:[1,4], pieces:8, cargo:"NAPA parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"NAPA"},
+  {name:"Fairview Automotive and Industrial",        code:"42002", city:"Fairview", bay:"Line-haul Peace", kind:"Auto parts", days:[1,4], pieces:6, cargo:"Auto and industrial parts", shipper:"Wholesale Auto Parts", origin:"Edmonton", klass:"ltl", chain:"Fairview Automotive and Industrial"},
+  {name:"Lordco Fort St John",                       code:"31011", city:"Fort St John", bay:"Line-haul BC", kind:"Auto parts", days:[1,4], pieces:10, cargo:"Jobber parts", shipper:"Lordco Distribution", origin:"Edmonton", klass:"ltl", chain:"Lordco Fort St John"},
+  {name:"CSN Star Autobody",                         code:"10053", city:"Grande Prairie", bay:"Collision", kind:"Collision", days:[2,5], pieces:6, cargo:"Paint, panels, consumables", shipper:"PPG Refinish", origin:"Edmonton", klass:"hazmat", chain:"CSN"},
+  {name:"Fix Auto Grande Prairie South",             code:"10054", city:"Grande Prairie", bay:"Collision", kind:"Collision", days:[2,5], pieces:6, cargo:"Collision parts and paint", shipper:"PPG Refinish", origin:"Edmonton", klass:"hazmat", chain:"Fix Auto Grande Prairie South"},
+  {name:"Boyd Autobody Grande Prairie",              code:"10055", city:"Grande Prairie", bay:"Collision", kind:"Collision", days:[2,5], pieces:6, cargo:"Paint and panels", shipper:"PPG Refinish", origin:"Edmonton", klass:"hazmat", chain:"Boyd Autobody Grande Prairie"},
+  {name:"Speedy Glass Grande Prairie",               code:"10056", city:"Grande Prairie", bay:"Collision", kind:"Auto glass", days:[2,5], pieces:5, cargo:"Windshield glass and urethane", shipper:"Speedy Glass Distribution", origin:"Edmonton", klass:"oversize", chain:"Speedy Glass"},
+  {name:"Apple Auto Glass Grande Prairie",           code:"10057", city:"Grande Prairie", bay:"Collision", kind:"Auto glass", days:[2], pieces:4, cargo:"Windshield glass and adhesive", shipper:"Speedy Glass Distribution", origin:"Edmonton", klass:"oversize", chain:"Apple Auto Glass Grande Prairie"},
+  {name:"Crystal Glass Grande Prairie",              code:"10058", city:"Grande Prairie", bay:"Collision", kind:"Auto glass", days:[5], pieces:4, cargo:"Auto and flat glass", shipper:"Speedy Glass Distribution", origin:"Edmonton", klass:"oversize", chain:"Crystal Glass Grande Prairie"},
+  {name:"Dawson Creek Collision",                    code:"30013", city:"Dawson Creek", bay:"Line-haul BC", kind:"Collision", days:[1,4], pieces:5, cargo:"Collision parts and paint", shipper:"PPG Refinish", origin:"Edmonton", klass:"hazmat", chain:"Dawson Creek Collision"},
+  {name:"Taylor Autobody",                           code:"31012", city:"Fort St John", bay:"Line-haul BC", kind:"Collision", days:[1,4], pieces:5, cargo:"Collision parts and paint", shipper:"PPG Refinish", origin:"Edmonton", klass:"hazmat", chain:"Taylor Autobody"},
+  {name:"Curry Towing and Recovery",                 code:"10059", city:"Grande Prairie", bay:"Grizzly Truck", kind:"Towing", days:[2], pieces:3, cargo:"Recovery parts and equipment", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Curry Towing and Recovery"},
+  {name:"Flynns Towing and Recovery",                code:"10060", city:"Grande Prairie", bay:"Grizzly Truck", kind:"Towing", days:[2], pieces:3, cargo:"Recovery parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Flynns Towing and Recovery"},
+  {name:"Harolds Towing",                            code:"10061", city:"Grande Prairie", bay:"Grizzly Truck", kind:"Towing", days:[5], pieces:3, cargo:"Recovery parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Harolds Towing"},
+  {name:"Prime Towing and Recovery",                 code:"10062", city:"Grande Prairie", bay:"Grizzly Truck", kind:"Towing", days:[2], pieces:3, cargo:"Recovery parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Prime Towing and Recovery"},
+  {name:"MEC Towing and Transport",                  code:"16004", city:"Valleyview", bay:"Line-haul North", kind:"Towing", days:[3], pieces:3, cargo:"Recovery equipment", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"MEC Towing and Transport"},
+  {name:"Bee Clean Car Wash",                        code:"10063", city:"Grande Prairie", bay:"Industrial", kind:"Car wash", days:[2,5], pieces:5, cargo:"Wash chemical in totes", shipper:"Sanitation Supply West", origin:"Edmonton", klass:"hazmat", chain:"Bee Clean Car Wash"},
+  {name:"Grande Prairie Auto Spa",                   code:"10064", city:"Grande Prairie", bay:"Industrial", kind:"Detailing", days:[2], pieces:4, cargo:"Detail chemical and pads", shipper:"Sanitation Supply West", origin:"Edmonton", klass:"hazmat", chain:"Grande Prairie Auto Spa"},
+  {name:"Greatwest Kenworth Clairmont",              code:"11008", city:"Clairmont", bay:"Nor-Lan", kind:"Truck dealer", days:[2,5], pieces:8, cargo:"Kenworth parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Greatwest Kenworth"},
+  {name:"Stahl Peterbilt",                           code:"10065", city:"Grande Prairie", bay:"Grizzly Truck", kind:"Truck dealer", days:[2,5], pieces:7, cargo:"Peterbilt parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Stahl Peterbilt"},
+  {name:"Western Star and Freightliner GP",          code:"10066", city:"Grande Prairie", bay:"Grizzly Truck", kind:"Truck dealer", days:[2,5], pieces:8, cargo:"Freightliner parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Western Star and Freightliner GP"},
+  {name:"Nortrux Grande Prairie",                    code:"10067", city:"Grande Prairie", bay:"Grizzly Truck", kind:"Truck dealer", days:[2,5], pieces:7, cargo:"International parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Nortrux Grande Prairie"},
+  {name:"Grizzly Trucking",                          code:"11009", city:"Clairmont", bay:"Grizzly Truck", kind:"Trucking", days:[2], pieces:4, cargo:"Heavy truck parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Grizzly Trucking"},
+  {name:"Traction Whitecourt",                       code:"21008", city:"Whitecourt", bay:"Line-haul East", kind:"Heavy truck parts", days:[3,5], pieces:6, cargo:"Heavy truck parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Traction Whitecourt"},
+  {name:"Great West Kenworth TRP Fox Creek",         code:"20004", city:"Fox Creek", bay:"Line-haul East", kind:"Truck parts", days:[3,5], pieces:5, cargo:"TRP parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Great West Kenworth TRP Fox Creek"},
+  {name:"Peterbilt Pacific Dawson Creek",            code:"30014", city:"Dawson Creek", bay:"Line-haul BC", kind:"Truck dealer", days:[1,4], pieces:6, cargo:"Peterbilt parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Peterbilt Pacific Dawson Creek"},
+  {name:"Inland Kenworth Fort St John",              code:"31013", city:"Fort St John", bay:"Line-haul BC", kind:"Truck dealer", days:[1,4], pieces:7, cargo:"Kenworth parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Inland Kenworth Fort St John"},
+  {name:"James Western Star Fort St John",           code:"31014", city:"Fort St John", bay:"Line-haul BC", kind:"Truck dealer", days:[1,4], pieces:6, cargo:"Western Star parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"James Western Star Fort St John"},
+  {name:"Pro-Mak Industrial Mack",                   code:"31015", city:"Fort St John", bay:"Line-haul BC", kind:"Truck dealer", days:[1,4], pieces:5, cargo:"Mack parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Pro-Mak Industrial Mack"},
+  {name:"C and V Trailer Sales Fort St John",        code:"31016", city:"Fort St John", bay:"Line-haul BC", kind:"Trailer dealer", days:[4], pieces:4, cargo:"Trailer components", shipper:"Gregg Distributors", origin:"Edmonton", klass:"oversize", chain:"C and V Trailer"},
+  {name:"C and V Trailer Sales Dawson Creek",        code:"30015", city:"Dawson Creek", bay:"Line-haul BC", kind:"Trailer dealer", days:[1], pieces:4, cargo:"Trailer components", shipper:"Gregg Distributors", origin:"Edmonton", klass:"oversize", chain:"C and V Trailer"},
+  {name:"Stojans Power Sports and Marine",           code:"10068", city:"Grande Prairie", bay:"Powersports", kind:"Powersports", days:[2,5], pieces:7, cargo:"OEM powersports parts", shipper:"BRP Distribution", origin:"Edmonton", klass:"ltl", chain:"Stojans Power Sports and Marine"},
+  {name:"Revival Powersports Grande Prairie",        code:"10069", city:"Grande Prairie", bay:"Powersports", kind:"Powersports", days:[2,5], pieces:5, cargo:"Powersports parts", shipper:"BRP Distribution", origin:"Edmonton", klass:"ltl", chain:"Revival Powersports"},
+  {name:"Revival Powersports Whitecourt",            code:"21009", city:"Whitecourt", bay:"Line-haul East", kind:"Powersports", days:[3], pieces:4, cargo:"Powersports parts", shipper:"BRP Distribution", origin:"Edmonton", klass:"ltl", chain:"Revival Powersports"},
+  {name:"Woodys RV World",                           code:"10070", city:"Grande Prairie", bay:"Powersports", kind:"RV dealer", days:[2,5], pieces:6, cargo:"RV appliances and parts", shipper:"RV Parts Western", origin:"Edmonton", klass:"oversize", chain:"Woodys RV World"},
+  {name:"Traveland RV Grande Prairie",               code:"10071", city:"Grande Prairie", bay:"Powersports", kind:"RV dealer", days:[2,5], pieces:5, cargo:"RV parts and accessories", shipper:"RV Parts Western", origin:"Edmonton", klass:"oversize", chain:"Traveland RV Grande Prairie"},
+  {name:"Western RV Country",                        code:"10072", city:"Grande Prairie", bay:"Powersports", kind:"RV dealer", days:[2,5], pieces:5, cargo:"RV parts", shipper:"RV Parts Western", origin:"Edmonton", klass:"oversize", chain:"Western RV Country"},
+  {name:"Peace Country Small Engine",                code:"10073", city:"Grande Prairie", bay:"Powersports", kind:"Small engine", days:[2], pieces:4, cargo:"Saw and mower parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"parcel", chain:"Peace Country Small Engine"},
+  {name:"Finning Grande Prairie",                    code:"10074", city:"Grande Prairie", bay:"Heavy Equip", kind:"Equipment dealer", days:[2,5], pieces:10, cargo:"Caterpillar parts and filters", shipper:"Finning Distribution", origin:"Edmonton", klass:"ltl", chain:"Finning"},
+  {name:"Finning Fort St John",                      code:"31017", city:"Fort St John", bay:"Line-haul BC", kind:"Equipment dealer", days:[1,4], pieces:8, cargo:"Caterpillar parts", shipper:"Finning Distribution", origin:"Edmonton", klass:"ltl", chain:"Finning"},
+  {name:"Wajax Industrial 97 Ave",                   code:"10075", city:"Grande Prairie", bay:"Heavy Equip", kind:"Industrial dealer", days:[2,5], pieces:8, cargo:"Bearings, hydraulics, filtration", shipper:"Wajax Distribution", origin:"Edmonton", klass:"ltl", chain:"Wajax"},
+  {name:"Wajax Equipment 89 Ave",                    code:"10076", city:"Grande Prairie", bay:"Heavy Equip", kind:"Equipment dealer", days:[2,5], pieces:7, cargo:"Equipment parts", shipper:"Wajax Distribution", origin:"Edmonton", klass:"ltl", chain:"Wajax"},
+  {name:"SMS Equipment Grande Prairie",              code:"10077", city:"Grande Prairie", bay:"Heavy Equip", kind:"Equipment dealer", days:[2,5], pieces:6, cargo:"Komatsu parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"SMS Equipment Grande Prairie"},
+  {name:"Brandt Tractor Grande Prairie",             code:"10078", city:"Grande Prairie", bay:"Heavy Equip", kind:"Equipment dealer", days:[2,5], pieces:6, cargo:"John Deere construction parts", shipper:"Brandt Distribution", origin:"Edmonton", klass:"ltl", chain:"Brandt Tractor Grande Prairie"},
+  {name:"Bobcat of the Peace",                       code:"10079", city:"Grande Prairie", bay:"Heavy Equip", kind:"Equipment dealer", days:[2,5], pieces:5, cargo:"Bobcat parts and attachments", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Bobcat of the Peace"},
+  {name:"Nors Construction Equipment",               code:"10080", city:"Grande Prairie", bay:"Heavy Equip", kind:"Equipment dealer", days:[2], pieces:4, cargo:"Construction parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Nors Construction Equipment"},
+  {name:"Leavitt Machinery",                         code:"10081", city:"Grande Prairie", bay:"Heavy Equip", kind:"Forklift dealer", days:[5], pieces:4, cargo:"Forklift parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Leavitt Machinery"},
+  {name:"Rentco Equipment",                          code:"10082", city:"Grande Prairie", bay:"Heavy Equip", kind:"Equipment rental", days:[2,5], pieces:5, cargo:"Rental parts and tools", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Rentco Equipment"},
+  {name:"Barda Equipment",                           code:"10083", city:"Grande Prairie", bay:"Heavy Equip", kind:"Equipment dealer", days:[5], pieces:4, cargo:"Attachments", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Barda Equipment"},
+  {name:"Baron Oilfield Supply",                     code:"10084", city:"Grande Prairie", bay:"Oilfield", kind:"Oilfield supply", days:[2,5], pieces:10, cargo:"Valves and fittings", shipper:"Apex Distribution", origin:"Whitecourt", klass:"ltl", chain:"Baron Oilfield Supply"},
+  {name:"Paragon Oilfield Supply",                   code:"10085", city:"Grande Prairie", bay:"Oilfield", kind:"Oilfield supply", days:[2,5], pieces:8, cargo:"Wellhead components", shipper:"Apex Distribution", origin:"Whitecourt", klass:"ltl", chain:"Paragon Oilfield Supply"},
+  {name:"DNOW Grande Prairie",                       code:"10086", city:"Grande Prairie", bay:"Oilfield", kind:"Oilfield supply", days:[2,5], pieces:11, cargo:"Pipe fittings and heaters", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"DNOW Grande Prairie"},
+  {name:"Apex Distribution Grande Prairie",          code:"10087", city:"Grande Prairie", bay:"Oilfield", kind:"Oilfield supply", days:[2,5], pieces:12, cargo:"Oilfield consumables", shipper:"Apex Distribution", origin:"Whitecourt", klass:"ltl", chain:"Apex"},
+  {name:"Peace Country Industries",                  code:"10088", city:"Grande Prairie", bay:"Industrial", kind:"Industrial supply", days:[2,5], pieces:7, cargo:"Industrial consumables", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Peace Country Industries"},
+  {name:"Torq Instrument Supply",                    code:"10089", city:"Grande Prairie", bay:"Industrial", kind:"Instrumentation", days:[2,5], pieces:5, cargo:"Calibrated instruments", shipper:"Gregg Distributors", origin:"Edmonton", klass:"highvalue", chain:"Torq Instrument Supply"},
+  {name:"Stream Flo Industries",                     code:"10090", city:"Grande Prairie", bay:"Oilfield", kind:"Wellhead manufacturer", days:[2,5], pieces:6, cargo:"Wellhead castings", shipper:"Apex Distribution", origin:"Whitecourt", klass:"oversize", chain:"Stream Flo Industries"},
+  {name:"Boreal Well Services",                      code:"10091", city:"Grande Prairie", bay:"Oilfield", kind:"Oilfield service", days:[2,5], pieces:5, cargo:"Service parts", shipper:"Apex Oilfield Services", origin:"Whitecourt", klass:"ltl", chain:"Boreal Well Services"},
+  {name:"Pinnacle Oil Tools",                        code:"10092", city:"Grande Prairie", bay:"Oilfield", kind:"Oilfield service", days:[5], pieces:4, cargo:"Downhole tools", shipper:"Apex Oilfield Services", origin:"Whitecourt", klass:"highvalue", chain:"Pinnacle Oil Tools"},
+  {name:"Empire Oilfield Solutions",                 code:"10093", city:"Grande Prairie", bay:"Oilfield", kind:"Oilfield service", days:[2], pieces:4, cargo:"Rental components", shipper:"Apex Oilfield Services", origin:"Whitecourt", klass:"ltl", chain:"Empire Oilfield Solutions"},
+  {name:"Reliance Oilfield Services",                code:"10094", city:"Grande Prairie", bay:"Oilfield", kind:"Oilfield service", days:[5], pieces:4, cargo:"Service parts", shipper:"Apex Distribution", origin:"Whitecourt", klass:"ltl", chain:"Reliance Oilfield Services"},
+  {name:"Coral Oilfield Services",                   code:"10095", city:"Grande Prairie", bay:"Oilfield", kind:"Oilfield service", days:[2], pieces:3, cargo:"Testing equipment", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Coral Oilfield Services"},
+  {name:"Farm Boys Oilfield Services",               code:"10096", city:"Grande Prairie", bay:"Oilfield", kind:"Oilfield service", days:[5], pieces:3, cargo:"Site equipment", shipper:"Apex Oilfield Services", origin:"Whitecourt", klass:"ltl", chain:"Farm Boys Oilfield Services"},
+  {name:"10K Rentals",                               code:"10097", city:"Grande Prairie", bay:"Oilfield", kind:"Equipment rental", days:[2,5], pieces:5, cargo:"Rental gear", shipper:"Apex Distribution", origin:"Whitecourt", klass:"ltl", chain:"10K Rentals"},
+  {name:"Resource Purchasing and Supply",            code:"10098", city:"Grande Prairie", bay:"Industrial", kind:"Industrial supply", days:[2,5], pieces:8, cargo:"Fasteners and hose", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Resource Purchasing and Supply"},
+  {name:"BJE Industrial Supply",                     code:"10099", city:"Grande Prairie", bay:"Industrial", kind:"Industrial supply", days:[2,5], pieces:6, cargo:"Bearings and seals", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"BJE Industrial Supply"},
+  {name:"Red-L Distributors",                        code:"10100", city:"Grande Prairie", bay:"Industrial", kind:"Industrial supply", days:[2,5], pieces:10, cargo:"Hydraulic hose and lubricants", shipper:"Gregg Distributors", origin:"Edmonton", klass:"hazmat", chain:"Red-L Distributors"},
+  {name:"Northern Metalic Sales",                    code:"10101", city:"Grande Prairie", bay:"Industrial", kind:"Industrial supply", days:[2,5], pieces:7, cargo:"Safety and shop supplies", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Northern Metalic Sales"},
+  {name:"Bolt Supply House Grande Prairie",          code:"10102", city:"Grande Prairie", bay:"Industrial", kind:"Industrial supply", days:[2,5], pieces:7, cargo:"Fasteners and tools", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Bolt Supply House Grande Prairie"},
+  {name:"Titan Supply Grande Prairie",               code:"10103", city:"Grande Prairie", bay:"Industrial", kind:"Industrial supply", days:[2,5], pieces:6, cargo:"Rigging and slings", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Titan Supply Grande Prairie"},
+  {name:"Vallen Safety Grande Prairie",              code:"10104", city:"Grande Prairie", bay:"Industrial", kind:"Safety supply", days:[2,5], pieces:6, cargo:"PPE and safety gear", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Vallen Safety Grande Prairie"},
+  {name:"Sierra Safety Supplies",                    code:"10105", city:"Grande Prairie", bay:"Industrial", kind:"Safety supply", days:[2,5], pieces:5, cargo:"PPE and rentals", shipper:"Apex Distribution", origin:"Whitecourt", klass:"ltl", chain:"Sierra Safety Supplies"},
+  {name:"Steel Industries Grande Prairie",           code:"10106", city:"Grande Prairie", bay:"Fabrication", kind:"Machine shop", days:[2,5], pieces:5, cargo:"Steel stock and machining", shipper:"Apex Distribution", origin:"Whitecourt", klass:"oversize", chain:"Steel Industries Grande Prairie"},
+  {name:"Air Liquide Grande Prairie",                code:"10107", city:"Grande Prairie", bay:"Industrial", kind:"Industrial gas", days:[2,5], pieces:6, cargo:"Compressed gas cylinders", shipper:"Air Liquide Canada", origin:"Edmonton", klass:"hazmat", chain:"Air Liquide Grande Prairie"},
+  {name:"Linde Canada Grande Prairie",               code:"10108", city:"Grande Prairie", bay:"Industrial", kind:"Industrial gas", days:[2,5], pieces:5, cargo:"Welding gas and consumables", shipper:"Air Liquide Canada", origin:"Edmonton", klass:"hazmat", chain:"Linde Canada Grande Prairie"},
+  {name:"Wolseley Industrial Grande Prairie",        code:"10109", city:"Grande Prairie", bay:"Trades", kind:"Pipe and valve", days:[2,5], pieces:6, cargo:"Pipe valves fittings", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Wolseley"},
+  {name:"Apex Distribution Whitecourt",              code:"21010", city:"Whitecourt", bay:"Line-haul East", kind:"Industrial supply", days:[3,5], pieces:8, cargo:"Industrial supplies", shipper:"Apex Distribution", origin:"Whitecourt", klass:"ltl", chain:"Apex"},
+  {name:"Apex Oilfield Services Whitecourt",         code:"21011", city:"Whitecourt", bay:"Line-haul East", kind:"Oilfield service", days:[3,5], pieces:5, cargo:"Oilfield equipment", shipper:"Apex Oilfield Services", origin:"Whitecourt", klass:"ltl", chain:"Apex"},
+  {name:"Johnson Industrial Supply",                 code:"32005", city:"Chetwynd", bay:"Line-haul BC", kind:"Industrial supply", days:[1,4], pieces:5, cargo:"Radiator and shop parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Johnson Industrial Supply"},
+  {name:"AlumaPro Welding and Fabrication",          code:"10110", city:"Grande Prairie", bay:"Fabrication", kind:"Fabrication", days:[2], pieces:3, cargo:"Aluminum stock", shipper:"Steel Industries", origin:"Grande Prairie", klass:"oversize", chain:"AlumaPro Welding and Fabrication"},
+  {name:"Cerberus Fabrication",                      code:"10111", city:"Grande Prairie", bay:"Fabrication", kind:"Fabrication", days:[5], pieces:3, cargo:"Steel and consumables", shipper:"Apex Distribution", origin:"Whitecourt", klass:"oversize", chain:"Cerberus Fabrication"},
+  {name:"Metal Lord Fabrication",                    code:"10112", city:"Grande Prairie", bay:"Fabrication", kind:"Fabrication", days:[2], pieces:3, cargo:"Steel stock", shipper:"Steel Industries", origin:"Grande Prairie", klass:"oversize", chain:"Metal Lord Fabrication"},
+  {name:"6S Fabrication",                            code:"10113", city:"Grande Prairie", bay:"Fabrication", kind:"Fabrication", days:[5], pieces:3, cargo:"Stainless and fittings", shipper:"Apex Distribution", origin:"Whitecourt", klass:"ltl", chain:"6S Fabrication"},
+  {name:"Weld FX",                                   code:"10114", city:"Grande Prairie", bay:"Fabrication", kind:"Welding", days:[2], pieces:3, cargo:"Welding consumables", shipper:"Air Liquide Canada", origin:"Edmonton", klass:"hazmat", chain:"Weld FX"},
+  {name:"Stick Em Up Welding",                       code:"10115", city:"Grande Prairie", bay:"Fabrication", kind:"Welding", days:[5], pieces:3, cargo:"Welding rod and gas", shipper:"Air Liquide Canada", origin:"Edmonton", klass:"hazmat", chain:"Stick Em Up Welding"},
+  {name:"Certek Heat Machines",                      code:"14002", city:"Wembley", bay:"Line-haul North", kind:"Manufacturer", days:[3], pieces:5, cargo:"Heater components", shipper:"Apex Distribution", origin:"Whitecourt", klass:"ltl", chain:"Certek Heat Machines"},
+  {name:"Smokestack Attachments",                    code:"33001", city:"Taylor", bay:"Line-haul BC", kind:"Manufacturer", days:[4], pieces:3, cargo:"Attachment components", shipper:"Apex Distribution", origin:"Whitecourt", klass:"oversize", chain:"Smokestack Attachments"},
+  {name:"EECOL Electric Grande Prairie",             code:"10116", city:"Grande Prairie", bay:"Trades", kind:"Electrical supply", days:[2,5], pieces:9, cargo:"Electrical wholesale", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"EECOL Electric Grande Prairie"},
+  {name:"Gescan Grande Prairie",                     code:"10117", city:"Grande Prairie", bay:"Trades", kind:"Electrical supply", days:[2,5], pieces:7, cargo:"Electrical distribution", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Gescan Grande Prairie"},
+  {name:"Guillevin International Grande Prairie",    code:"10118", city:"Grande Prairie", bay:"Trades", kind:"Electrical supply", days:[2,5], pieces:6, cargo:"Electrical and safety", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Guillevin International Grande Prairie"},
+  {name:"WESCO Grande Prairie",                      code:"10119", city:"Grande Prairie", bay:"Trades", kind:"Electrical supply", days:[2,5], pieces:6, cargo:"Electrical wholesale", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"WESCO"},
+  {name:"Westburne Grande Prairie",                  code:"10120", city:"Grande Prairie", bay:"Trades", kind:"Electrical supply", days:[2,5], pieces:6, cargo:"Electrical distribution", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Westburne Grande Prairie"},
+  {name:"First Choice Electrical Supply",            code:"10121", city:"Grande Prairie", bay:"Trades", kind:"Electrical supply", days:[2,5], pieces:7, cargo:"Wire and breakers", shipper:"Gregg Distributors", origin:"Edmonton", klass:"oversize", chain:"First Choice Electrical Supply"},
+  {name:"WESCO Fort St John",                        code:"31018", city:"Fort St John", bay:"Line-haul BC", kind:"Electrical supply", days:[1,4], pieces:6, cargo:"Electrical wholesale", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"WESCO"},
+  {name:"E B Horsman and Son Dawson Creek",          code:"30016", city:"Dawson Creek", bay:"Line-haul BC", kind:"Electrical supply", days:[1,4], pieces:7, cargo:"Electrical distribution", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"E B Horsman and Son Dawson Creek"},
+  {name:"EMCO Plumbing Grande Prairie",              code:"10122", city:"Grande Prairie", bay:"Trades", kind:"Plumbing HVAC", days:[2,5], pieces:8, cargo:"Fixtures and pipe", shipper:"Gregg Distributors", origin:"Edmonton", klass:"oversize", chain:"EMCO"},
+  {name:"EMCO HVAC Grande Prairie",                  code:"10123", city:"Grande Prairie", bay:"Trades", kind:"Plumbing HVAC", days:[2,5], pieces:7, cargo:"Furnaces and HVAC units", shipper:"Gregg Distributors", origin:"Edmonton", klass:"oversize", chain:"EMCO"},
+  {name:"EMCO Fort St John",                         code:"31019", city:"Fort St John", bay:"Line-haul BC", kind:"Plumbing HVAC", days:[1,4], pieces:6, cargo:"Plumbing and HVAC", shipper:"Gregg Distributors", origin:"Edmonton", klass:"oversize", chain:"EMCO"},
+  {name:"Wolseley Plumbing and HVAC Grande Prairie", code:"10124", city:"Grande Prairie", bay:"Trades", kind:"Plumbing HVAC", days:[2,5], pieces:8, cargo:"Plumbing and HVAC parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Wolseley"},
+  {name:"Canfor Grande Prairie Sawmill",             code:"10125", city:"Grande Prairie", bay:"Industrial", kind:"Sawmill", days:[2,5], pieces:9, cargo:"Mill MRO and saw steel", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Canfor"},
+  {name:"Canfor Fox Creek Sawmill",                  code:"20005", city:"Fox Creek", bay:"Line-haul East", kind:"Sawmill", days:[3,5], pieces:7, cargo:"Mill parts and bearings", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Canfor"},
+  {name:"Canfor Whitecourt Sawmill",                 code:"21012", city:"Whitecourt", bay:"Line-haul East", kind:"Sawmill", days:[3,5], pieces:8, cargo:"Mill parts and hydraulics", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Canfor"},
+  {name:"Millar Western Whitecourt Pulp",            code:"21013", city:"Whitecourt", bay:"Line-haul East", kind:"Pulp mill", days:[3,5], pieces:9, cargo:"Mill MRO and chemical", shipper:"Apex Distribution", origin:"Whitecourt", klass:"hazmat", chain:"Millar Western Whitecourt Pulp"},
+  {name:"Conuma Resources Quintette Mine",           code:"34001", city:"Tumbler Ridge", bay:"Line-haul BC", kind:"Coal mine", days:[1,4], pieces:10, cargo:"Mining MRO and GET", shipper:"Finning Distribution", origin:"Edmonton", klass:"oversize", chain:"Conuma"},
+  {name:"Conuma Resources Brule Mine",               code:"32006", city:"Chetwynd", bay:"Line-haul BC", kind:"Coal mine", days:[1,4], pieces:8, cargo:"Mining MRO and filters", shipper:"Finning Distribution", origin:"Edmonton", klass:"oversize", chain:"Conuma"},
+  {name:"Conuma Resources Willow Creek",             code:"32007", city:"Chetwynd", bay:"Line-haul BC", kind:"Coal mine", days:[1,4], pieces:7, cargo:"Mining MRO", shipper:"Finning Distribution", origin:"Edmonton", klass:"oversize", chain:"Conuma"},
+  {name:"BC Hydro Site C Operations",                code:"31020", city:"Fort St John", bay:"Line-haul BC", kind:"Utility", days:[1,4], pieces:6, cargo:"Station MRO and controls", shipper:"Gregg Distributors", origin:"Edmonton", klass:"highvalue", chain:"BC Hydro Site C Operations"},
+  {name:"ATCO Electric Grande Prairie",              code:"10126", city:"Grande Prairie", bay:"Trades", kind:"Utility", days:[2,5], pieces:6, cargo:"Transformers and hardware", shipper:"Gregg Distributors", origin:"Edmonton", klass:"oversize", chain:"ATCO Electric Grande Prairie"},
+  {name:"PrairieCoast Equipment Grande Prairie",     code:"10127", city:"Grande Prairie", bay:"Ag", kind:"Ag dealer", days:[2,5], pieces:8, cargo:"John Deere parts and filters", shipper:"Brandt Distribution", origin:"Edmonton", klass:"ltl", chain:"PrairieCoast"},
+  {name:"PrairieCoast Equipment Fairview",           code:"42003", city:"Fairview", bay:"Line-haul Peace", kind:"Ag dealer", days:[1,4], pieces:6, cargo:"John Deere parts", shipper:"Brandt Distribution", origin:"Edmonton", klass:"ltl", chain:"PrairieCoast"},
+  {name:"Agriterra Equipment Grande Prairie",        code:"10128", city:"Grande Prairie", bay:"Ag", kind:"Ag dealer", days:[2,5], pieces:7, cargo:"Case IH parts", shipper:"Brandt Distribution", origin:"Edmonton", klass:"ltl", chain:"Agriterra"},
+  {name:"Agriterra Equipment Sexsmith",              code:"12002", city:"Sexsmith", bay:"Line-haul North", kind:"Ag dealer", days:[3], pieces:6, cargo:"Ag parts and filters", shipper:"Brandt Distribution", origin:"Edmonton", klass:"ltl", chain:"Agriterra"},
+  {name:"Rocky Mountain Equipment Grande Prairie",   code:"10129", city:"Grande Prairie", bay:"Ag", kind:"Ag dealer", days:[2,5], pieces:7, cargo:"Ag and construction parts", shipper:"Brandt Distribution", origin:"Edmonton", klass:"ltl", chain:"Rocky Mountain Equipment Grande Prairie"},
+  {name:"UFA Farm and Ranch Grande Prairie",         code:"10130", city:"Grande Prairie", bay:"Ag", kind:"Farm supply", days:[2,5], pieces:10, cargo:"Animal health, fencing, clothing", shipper:"UFA Distribution", origin:"Edmonton", klass:"ltl", chain:"UFA"},
+  {name:"UFA Fairview",                              code:"42004", city:"Fairview", bay:"Line-haul Peace", kind:"Farm supply", days:[1,4], pieces:7, cargo:"Farm supply and petroleum", shipper:"UFA Distribution", origin:"Edmonton", klass:"ltl", chain:"UFA"},
+  {name:"UFA Cardlock Beaverlodge",                  code:"13002", city:"Beaverlodge", bay:"Line-haul North", kind:"Farm supply", days:[3], pieces:4, cargo:"Cardlock parts and supplies", shipper:"UFA Distribution", origin:"Edmonton", klass:"ltl", chain:"UFA"},
+  {name:"UFA Cardlock Valleyview",                   code:"16005", city:"Valleyview", bay:"Line-haul North", kind:"Farm supply", days:[3], pieces:4, cargo:"Cardlock parts", shipper:"UFA Distribution", origin:"Edmonton", klass:"ltl", chain:"UFA"},
+  {name:"Nutrien Ag Solutions Sexsmith",             code:"12003", city:"Sexsmith", bay:"Line-haul North", kind:"Ag retail", days:[3], pieces:9, cargo:"Crop protection chemical", shipper:"Nutrien Distribution", origin:"Edmonton", klass:"hazmat", chain:"Nutrien"},
+  {name:"Nutrien Ag Solutions Fort St John",         code:"31021", city:"Fort St John", bay:"Line-haul BC", kind:"Ag retail", days:[1,4], pieces:8, cargo:"Crop protection chemical", shipper:"Nutrien Distribution", origin:"Edmonton", klass:"hazmat", chain:"Nutrien"},
+  {name:"Nutrien Ag Solutions Rycroft",              code:"41001", city:"Rycroft", bay:"Line-haul Peace", kind:"Ag retail", days:[1,4], pieces:7, cargo:"Seed and chemical", shipper:"Nutrien Distribution", origin:"Edmonton", klass:"hazmat", chain:"Nutrien"},
+  {name:"New Horizon Co-op Agro Clairmont",          code:"11010", city:"Clairmont", bay:"Nor-Lan", kind:"Co-op retail", days:[2,5,6], pieces:8, cargo:"Agro inputs and petroleum", shipper:"Co-op Distribution", origin:"Edmonton", klass:"ltl", chain:"New Horizon Co-op"},
+  {name:"New Horizon Co-op Hythe",                   code:"15001", city:"Hythe", bay:"Line-haul North", kind:"Co-op retail", days:[3,6], pieces:6, cargo:"Retail and agro", shipper:"Co-op Distribution", origin:"Edmonton", klass:"ltl", chain:"New Horizon Co-op"},
+  {name:"New Horizon Co-op Rycroft",                 code:"41002", city:"Rycroft", bay:"Line-haul Peace", kind:"Co-op retail", days:[1,4,6], pieces:6, cargo:"Retail and agro", shipper:"Co-op Distribution", origin:"Edmonton", klass:"ltl", chain:"New Horizon Co-op"},
+  {name:"New Horizon Co-op Valleyview",              code:"16006", city:"Valleyview", bay:"Line-haul North", kind:"Co-op retail", days:[3,6], pieces:7, cargo:"Retail and fuel supplies", shipper:"Co-op Distribution", origin:"Edmonton", klass:"ltl", chain:"New Horizon Co-op"},
+  {name:"Peace Country Co-op Peace River",           code:"43006", city:"Peace River", bay:"Line-haul Peace", kind:"Co-op retail", days:[1,4,6], pieces:9, cargo:"Grocery and agro", shipper:"Co-op Distribution", origin:"Edmonton", klass:"ltl", chain:"Peace Country Co-op Peace River"},
+  {name:"Fosters Seed and Feed",                     code:"13003", city:"Beaverlodge", bay:"Line-haul North", kind:"Seed and feed", days:[3], pieces:9, cargo:"Seed and feed", shipper:"Fosters Distribution", origin:"Edmonton", klass:"ltl", chain:"Fosters"},
+  {name:"Sexsmith Farm Parts",                       code:"12004", city:"Sexsmith", bay:"Line-haul North", kind:"Farm parts", days:[3], pieces:5, cargo:"Tractor and ag parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Sexsmith Farm Parts"},
+  {name:"Spirit River Grain Terminal",               code:"40001", city:"Spirit River", bay:"Line-haul Peace", kind:"Grain terminal", days:[1,4], pieces:5, cargo:"Elevator MRO and belting", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Spirit River Grain Terminal"},
+  {name:"Pinnacle Picker Services",                  code:"14003", city:"Wembley", bay:"Line-haul North", kind:"Crane service", days:[3], pieces:3, cargo:"Rigging parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"Pinnacle Picker Services"},
+  {name:"Anytime Trucking",                          code:"14004", city:"Wembley", bay:"Line-haul North", kind:"Trucking", days:[3], pieces:3, cargo:"Truck parts", shipper:"Greatwest Kenworth", origin:"Calgary", klass:"ltl", chain:"Anytime Trucking"},
+  {name:"Safeway Northgate",                         code:"10131", city:"Grande Prairie", bay:"Retail", kind:"Grocery", days:[2,5,6], pieces:11, cargo:"Chilled grocery", shipper:"Sobeys Distribution", origin:"Edmonton", klass:"temp", chain:"Safeway"},
+  {name:"Safeway South View",                        code:"10132", city:"Grande Prairie", bay:"Retail", kind:"Grocery", days:[2,5,6], pieces:10, cargo:"Chilled grocery", shipper:"Sobeys Distribution", origin:"Edmonton", klass:"temp", chain:"Safeway"},
+  {name:"Save-On-Foods Grande Prairie",              code:"10133", city:"Grande Prairie", bay:"Retail", kind:"Grocery", days:[2,5,6], pieces:12, cargo:"Chilled grocery", shipper:"Pattison Food Group", origin:"Edmonton", klass:"temp", chain:"Save-On-Foods"},
+  {name:"Real Canadian Superstore Grande Prairie",   code:"10134", city:"Grande Prairie", bay:"Retail", kind:"Grocery", days:[2,5,6], pieces:14, cargo:"Grocery freight", shipper:"Loblaw Distribution", origin:"Edmonton", klass:"temp", chain:"Real Canadian Superstore Grande Prairie"},
+  {name:"No Frills Grande Prairie",                  code:"10135", city:"Grande Prairie", bay:"Retail", kind:"Grocery", days:[2,5,6], pieces:9, cargo:"Grocery freight", shipper:"Loblaw Distribution", origin:"Edmonton", klass:"temp", chain:"No Frills"},
+  {name:"Wholesale Club Grande Prairie",             code:"10136", city:"Grande Prairie", bay:"Retail", kind:"Grocery", days:[2,5,6], pieces:10, cargo:"Bulk grocery", shipper:"Loblaw Distribution", origin:"Edmonton", klass:"ltl", chain:"Wholesale Club"},
+  {name:"Freson Bros Valleyview",                    code:"16007", city:"Valleyview", bay:"Line-haul North", kind:"Grocery", days:[3,6], pieces:11, cargo:"Grocery freight", shipper:"Freson Distribution", origin:"Edmonton", klass:"temp", chain:"Freson Bros"},
+  {name:"Freson Bros Fox Creek",                     code:"20006", city:"Fox Creek", bay:"Line-haul East", kind:"Grocery", days:[3,5,6], pieces:9, cargo:"Grocery freight", shipper:"Freson Distribution", origin:"Edmonton", klass:"temp", chain:"Freson Bros"},
+  {name:"IGA Whitecourt",                            code:"21014", city:"Whitecourt", bay:"Line-haul East", kind:"Grocery", days:[3,5,6], pieces:9, cargo:"Grocery freight", shipper:"Sobeys Distribution", origin:"Edmonton", klass:"temp", chain:"IGA Whitecourt"},
+  {name:"Super A Foods High Prairie",                code:"44002", city:"High Prairie", bay:"Line-haul Peace", kind:"Grocery", days:[1,4,6], pieces:8, cargo:"Grocery freight", shipper:"Freson Distribution", origin:"Edmonton", klass:"temp", chain:"Super A Foods High Prairie"},
+  {name:"Save-On-Foods Fort St John",                code:"31022", city:"Fort St John", bay:"Line-haul BC", kind:"Grocery", days:[1,4,6], pieces:11, cargo:"Chilled grocery", shipper:"Pattison Food Group", origin:"Edmonton", klass:"temp", chain:"Save-On-Foods"},
+  {name:"Safeway Fort St John",                      code:"31023", city:"Fort St John", bay:"Line-haul BC", kind:"Grocery", days:[1,4,6], pieces:10, cargo:"Chilled grocery", shipper:"Sobeys Distribution", origin:"Edmonton", klass:"temp", chain:"Safeway"},
+  {name:"Real Canadian Superstore Fort St John",     code:"31024", city:"Fort St John", bay:"Line-haul BC", kind:"Grocery", days:[1,4,6], pieces:12, cargo:"Grocery freight", shipper:"Loblaw Distribution", origin:"Edmonton", klass:"temp", chain:"Real Canadian Superstore Fort St John"},
+  {name:"Wholesale Club Fort St John",               code:"31025", city:"Fort St John", bay:"Line-haul BC", kind:"Grocery", days:[1,4,6], pieces:12, cargo:"Bulk grocery", shipper:"Loblaw Distribution", origin:"Edmonton", klass:"ltl", chain:"Wholesale Club"},
+  {name:"Save-On-Foods Dawson Creek",                code:"30017", city:"Dawson Creek", bay:"Line-haul BC", kind:"Grocery", days:[1,4,6], pieces:11, cargo:"Chilled grocery", shipper:"Pattison Food Group", origin:"Edmonton", klass:"temp", chain:"Save-On-Foods"},
+  {name:"Safeway Dawson Creek",                      code:"30018", city:"Dawson Creek", bay:"Line-haul BC", kind:"Grocery", days:[1,4,6], pieces:9, cargo:"Chilled grocery", shipper:"Sobeys Distribution", origin:"Edmonton", klass:"temp", chain:"Safeway"},
+  {name:"Daves No Frills Dawson Creek",              code:"30019", city:"Dawson Creek", bay:"Line-haul BC", kind:"Grocery", days:[1,4,6], pieces:8, cargo:"Grocery freight", shipper:"Loblaw Distribution", origin:"Edmonton", klass:"temp", chain:"No Frills"},
+  {name:"Wrights Food Service Dawson Creek",         code:"30020", city:"Dawson Creek", bay:"Line-haul BC", kind:"Restaurant supply", days:[1,4,6], pieces:10, cargo:"Food service supply", shipper:"Sysco Distribution", origin:"Edmonton", klass:"temp", chain:"Wrights Food Service Dawson Creek"},
+  {name:"Homesteader Health Fort St John",           code:"31026", city:"Fort St John", bay:"Line-haul BC", kind:"Health food", days:[1,4,6], pieces:4, cargo:"Natural foods", shipper:"Pattison Food Group", origin:"Edmonton", klass:"temp", chain:"Homesteader Health Fort St John"},
+  {name:"Chetwynd Co-op Food Store",                 code:"32008", city:"Chetwynd", bay:"Line-haul BC", kind:"Co-op retail", days:[1,4,6], pieces:7, cargo:"Grocery freight", shipper:"Co-op Distribution", origin:"Edmonton", klass:"temp", chain:"Chetwynd Co-op Food Store"},
+  {name:"Tumbler Ridge Grocery",                     code:"34002", city:"Tumbler Ridge", bay:"Line-haul BC", kind:"Grocery", days:[1,4,6], pieces:6, cargo:"Grocery freight", shipper:"Pattison Food Group", origin:"Edmonton", klass:"temp", chain:"Tumbler Ridge Grocery"},
+  {name:"Walmart Supercentre Grande Prairie",        code:"10137", city:"Grande Prairie", bay:"Retail", kind:"Big box", days:[2,5,6], pieces:18, cargo:"General merchandise", shipper:"Walmart Distribution", origin:"Calgary", klass:"ltl", chain:"Walmart"},
+  {name:"Canadian Tire Grande Prairie",              code:"10138", city:"Grande Prairie", bay:"Retail", kind:"Big box", days:[2,5,6], pieces:15, cargo:"Retail freight", shipper:"Canadian Tire Distribution", origin:"Edmonton", klass:"ltl", chain:"Canadian Tire"},
+  {name:"The Home Depot Grande Prairie",             code:"10139", city:"Grande Prairie", bay:"Retail", kind:"Home improvement", days:[2,5], pieces:13, cargo:"Hardware and fixtures", shipper:"Home Depot Distribution", origin:"Edmonton", klass:"oversize", chain:"The Home Depot"},
+  {name:"RONA Grande Prairie",                       code:"10140", city:"Grande Prairie", bay:"Retail", kind:"Home improvement", days:[2,5], pieces:11, cargo:"Building materials", shipper:"Home Depot Distribution", origin:"Edmonton", klass:"oversize", chain:"RONA Grande Prairie"},
+  {name:"Peavey Mart Grande Prairie",                code:"10141", city:"Grande Prairie", bay:"Retail", kind:"Farm retail", days:[2,5], pieces:10, cargo:"Farm and ranch retail", shipper:"Peavey Distribution", origin:"Edmonton", klass:"ltl", chain:"Peavey Mart"},
+  {name:"Home Hardware Woodland",                    code:"10142", city:"Grande Prairie", bay:"Retail", kind:"Building supply", days:[2,5], pieces:8, cargo:"Building materials", shipper:"Home Hardware Distribution", origin:"Edmonton", klass:"oversize", chain:"Home Hardware"},
+  {name:"Home Hardware Downtown",                    code:"10143", city:"Grande Prairie", bay:"Retail", kind:"Building supply", days:[2,5], pieces:7, cargo:"Hardware and paint", shipper:"Home Hardware Distribution", origin:"Edmonton", klass:"ltl", chain:"Home Hardware"},
+  {name:"Windsor Plywood Grande Prairie",            code:"10144", city:"Grande Prairie", bay:"Retail", kind:"Building supply", days:[2,5], pieces:9, cargo:"Plywood and mouldings", shipper:"Home Hardware Distribution", origin:"Edmonton", klass:"oversize", chain:"Windsor Plywood Grande Prairie"},
+  {name:"Staples Grande Prairie",                    code:"10145", city:"Grande Prairie", bay:"Retail", kind:"Office supply", days:[2,5], pieces:9, cargo:"Office supplies and tech", shipper:"Staples Distribution", origin:"Edmonton", klass:"parcel", chain:"Staples"},
+  {name:"JYSK Grande Prairie",                       code:"10146", city:"Grande Prairie", bay:"Retail", kind:"Furniture", days:[2,5], pieces:7, cargo:"Flat pack furniture", shipper:"JYSK Distribution", origin:"Edmonton", klass:"oversize", chain:"JYSK Grande Prairie"},
+  {name:"Beaverlodge Building Centre",               code:"13004", city:"Beaverlodge", bay:"Line-haul North", kind:"Building supply", days:[3], pieces:6, cargo:"Building materials", shipper:"Home Hardware Distribution", origin:"Edmonton", klass:"oversize", chain:"Beaverlodge Building Centre"},
+  {name:"Valleyview Home Hardware",                  code:"16008", city:"Valleyview", bay:"Line-haul North", kind:"Building supply", days:[3], pieces:6, cargo:"Building materials", shipper:"Home Hardware Distribution", origin:"Edmonton", klass:"oversize", chain:"Home Hardware"},
+  {name:"Fox Creek Home Hardware",                   code:"20007", city:"Fox Creek", bay:"Line-haul East", kind:"Building supply", days:[3,5], pieces:6, cargo:"Building materials", shipper:"Home Hardware Distribution", origin:"Edmonton", klass:"oversize", chain:"Home Hardware"},
+  {name:"Home Hardware Fort St John",                code:"31027", city:"Fort St John", bay:"Line-haul BC", kind:"Building supply", days:[1,4], pieces:8, cargo:"Building materials", shipper:"Home Hardware Distribution", origin:"Edmonton", klass:"oversize", chain:"Home Hardware"},
+  {name:"Home Hardware Dawson Creek",                code:"30021", city:"Dawson Creek", bay:"Line-haul BC", kind:"Building supply", days:[1,4], pieces:8, cargo:"Building materials", shipper:"Home Hardware Distribution", origin:"Edmonton", klass:"oversize", chain:"Home Hardware"},
+  {name:"Home Hardware Chetwynd",                    code:"32009", city:"Chetwynd", bay:"Line-haul BC", kind:"Building supply", days:[1,4], pieces:6, cargo:"Building materials", shipper:"Home Hardware Distribution", origin:"Edmonton", klass:"oversize", chain:"Home Hardware"},
+  {name:"TRU Hardware Tumbler Ridge",                code:"34003", city:"Tumbler Ridge", bay:"Line-haul BC", kind:"Building supply", days:[1,4], pieces:5, cargo:"Hardware and building", shipper:"Home Hardware Distribution", origin:"Edmonton", klass:"ltl", chain:"TRU Hardware Tumbler Ridge"},
+  {name:"Walmart Supercentre Fort St John",          code:"31028", city:"Fort St John", bay:"Line-haul BC", kind:"Big box", days:[1,4,6], pieces:14, cargo:"General merchandise", shipper:"Walmart Distribution", origin:"Calgary", klass:"ltl", chain:"Walmart"},
+  {name:"Walmart Supercentre Dawson Creek",          code:"30022", city:"Dawson Creek", bay:"Line-haul BC", kind:"Big box", days:[1,4,6], pieces:13, cargo:"General merchandise", shipper:"Walmart Distribution", origin:"Calgary", klass:"ltl", chain:"Walmart"},
+  {name:"Canadian Tire Fort St John",                code:"31029", city:"Fort St John", bay:"Line-haul BC", kind:"Big box", days:[1,4,6], pieces:12, cargo:"Retail freight", shipper:"Canadian Tire Distribution", origin:"Edmonton", klass:"ltl", chain:"Canadian Tire"},
+  {name:"Canadian Tire Dawson Creek",                code:"30023", city:"Dawson Creek", bay:"Line-haul BC", kind:"Big box", days:[1,4,6], pieces:11, cargo:"Retail freight", shipper:"Canadian Tire Distribution", origin:"Edmonton", klass:"ltl", chain:"Canadian Tire"},
+  {name:"Peavey Mart Peace River",                   code:"43007", city:"Peace River", bay:"Line-haul Peace", kind:"Farm retail", days:[1,4], pieces:8, cargo:"Farm and ranch retail", shipper:"Peavey Distribution", origin:"Edmonton", klass:"ltl", chain:"Peavey Mart"},
+  {name:"Shoppers Drug Mart 100 St",                 code:"10147", city:"Grande Prairie", bay:"Medical", kind:"Pharmacy", days:[2,5,6], pieces:3, cargo:"Pharmacy totes", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Shoppers Drug Mart"},
+  {name:"Shoppers Drug Mart Wapiti",                 code:"10148", city:"Grande Prairie", bay:"Medical", kind:"Pharmacy", days:[2,5,6], pieces:3, cargo:"Pharmacy totes", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Shoppers Drug Mart"},
+  {name:"Shoppers Drug Mart Patterson Village",      code:"10149", city:"Grande Prairie", bay:"Medical", kind:"Pharmacy", days:[2,5,6], pieces:3, cargo:"Pharmacy totes", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Shoppers Drug Mart"},
+  {name:"London Drugs Grande Prairie",               code:"10150", city:"Grande Prairie", bay:"Medical", kind:"Pharmacy", days:[2,5,6], pieces:6, cargo:"Pharmacy and retail", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"London Drugs Grande Prairie"},
+  {name:"Health Hub Pharmacy",                       code:"10151", city:"Grande Prairie", bay:"Medical", kind:"Pharmacy", days:[2,5,6], pieces:2, cargo:"Pharmacy totes", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Health Hub Pharmacy"},
+  {name:"Pharmasave Beaverlodge",                    code:"13005", city:"Beaverlodge", bay:"Line-haul North", kind:"Pharmacy", days:[3,6], pieces:2, cargo:"Pharmacy totes", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Pharmasave"},
+  {name:"Pharmasave Sexsmith",                       code:"12005", city:"Sexsmith", bay:"Line-haul North", kind:"Pharmacy", days:[3,6], pieces:2, cargo:"Pharmacy totes", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Pharmasave"},
+  {name:"Rexall Grande Prairie",                     code:"10152", city:"Grande Prairie", bay:"Medical", kind:"Pharmacy", days:[2,5,6], pieces:3, cargo:"Pharmacy totes", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Rexall Grande Prairie"},
+  {name:"Shoppers Drug Mart Fort St John",           code:"31030", city:"Fort St John", bay:"Line-haul BC", kind:"Pharmacy", days:[1,4,6], pieces:3, cargo:"Pharmacy totes", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Shoppers Drug Mart"},
+  {name:"Pharmasave Dawson Creek",                   code:"30024", city:"Dawson Creek", bay:"Line-haul BC", kind:"Pharmacy", days:[1,4,6], pieces:3, cargo:"Pharmacy totes", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Pharmasave"},
+  {name:"Pharmasave Peace River",                    code:"43008", city:"Peace River", bay:"Line-haul Peace", kind:"Pharmacy", days:[1,4,6], pieces:3, cargo:"Pharmacy totes", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Pharmasave"},
+  {name:"Pharmasave High Prairie",                   code:"44003", city:"High Prairie", bay:"Line-haul Peace", kind:"Pharmacy", days:[1,4,6], pieces:2, cargo:"Pharmacy totes", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Pharmasave"},
+  {name:"Grande Prairie Regional Hospital",          code:"10153", city:"Grande Prairie", bay:"Medical", kind:"Healthcare", days:[2,5,6], pieces:4, cargo:"Blood products and supplies", shipper:"Canadian Blood Services", origin:"Edmonton", klass:"temp", chain:"Grande Prairie Regional Hospital"},
+  {name:"Alberta Precision Laboratories GP",         code:"10154", city:"Grande Prairie", bay:"Medical", kind:"Medical lab", days:[2,5,6], pieces:3, cargo:"Lab specimens and reagents", shipper:"Canadian Blood Services", origin:"Edmonton", klass:"temp", chain:"Alberta Precision Laboratories GP"},
+  {name:"Peace Diagnostic Imaging",                  code:"10155", city:"Grande Prairie", bay:"Medical", kind:"Imaging clinic", days:[2,5,6], pieces:2, cargo:"Imaging supplies", shipper:"McKesson Canada", origin:"Edmonton", klass:"parcel", chain:"Peace Diagnostic Imaging"},
+  {name:"Grande Prairie Primary Care Network",       code:"10156", city:"Grande Prairie", bay:"Medical", kind:"Medical clinic", days:[2,5,6], pieces:2, cargo:"Clinic supplies", shipper:"McKesson Canada", origin:"Edmonton", klass:"parcel", chain:"Grande Prairie Primary Care Network"},
+  {name:"Junction Point Medical Clinic",             code:"10157", city:"Grande Prairie", bay:"Medical", kind:"Medical clinic", days:[2,5,6], pieces:2, cargo:"Clinic supplies", shipper:"McKesson Canada", origin:"Edmonton", klass:"parcel", chain:"Junction Point Medical Clinic"},
+  {name:"College and Community Health Centre",       code:"10158", city:"Grande Prairie", bay:"Medical", kind:"Medical clinic", days:[2,5,6], pieces:2, cargo:"Clinic supplies", shipper:"McKesson Canada", origin:"Edmonton", klass:"parcel", chain:"College and Community Health Centre"},
+  {name:"Maskwa Medical Centre",                     code:"10159", city:"Grande Prairie", bay:"Medical", kind:"Medical clinic", days:[2,5,6], pieces:2, cargo:"Clinic supplies", shipper:"McKesson Canada", origin:"Edmonton", klass:"parcel", chain:"Maskwa Medical Centre"},
+  {name:"Grande Prairie Animal Hospital",            code:"10160", city:"Grande Prairie", bay:"Medical", kind:"Veterinary", days:[2,5,6], pieces:3, cargo:"Veterinary pharmaceuticals", shipper:"Vet Supply West", origin:"Edmonton", klass:"temp", chain:"Grande Prairie Animal Hospital"},
+  {name:"Bear Creek Animal Clinic",                  code:"10161", city:"Grande Prairie", bay:"Medical", kind:"Veterinary", days:[2,5,6], pieces:3, cargo:"Veterinary pharma and feed", shipper:"Vet Supply West", origin:"Edmonton", klass:"temp", chain:"Bear Creek Animal Clinic"},
+  {name:"Country Club Animal Clinic",                code:"10162", city:"Grande Prairie", bay:"Medical", kind:"Veterinary", days:[2,5,6], pieces:2, cargo:"Veterinary supplies", shipper:"Vet Supply West", origin:"Edmonton", klass:"temp", chain:"Country Club Animal Clinic"},
+  {name:"Emerson Trail Veterinary",                  code:"10163", city:"Grande Prairie", bay:"Medical", kind:"Veterinary", days:[2,5,6], pieces:2, cargo:"Large animal veterinary", shipper:"Vet Supply West", origin:"Edmonton", klass:"temp", chain:"Emerson Trail Veterinary"},
+  {name:"West County Animal Clinic",                 code:"13006", city:"Beaverlodge", bay:"Line-haul North", kind:"Veterinary", days:[3,6], pieces:2, cargo:"Veterinary supplies", shipper:"Vet Supply West", origin:"Edmonton", klass:"temp", chain:"West County Animal Clinic"},
+  {name:"Greenview Veterinary Clinic",               code:"16009", city:"Valleyview", bay:"Line-haul North", kind:"Veterinary", days:[3,6], pieces:2, cargo:"Veterinary supplies", shipper:"Vet Supply West", origin:"Edmonton", klass:"temp", chain:"Greenview Veterinary Clinic"},
+  {name:"Fairview Veterinary Clinic",                code:"42005", city:"Fairview", bay:"Line-haul Peace", kind:"Veterinary", days:[1,4,6], pieces:2, cargo:"Veterinary supplies", shipper:"Vet Supply West", origin:"Edmonton", klass:"temp", chain:"Fairview Veterinary Clinic"},
+  {name:"Dawson Creek and District Hospital",        code:"30025", city:"Dawson Creek", bay:"Line-haul BC", kind:"Healthcare", days:[1,4,6], pieces:4, cargo:"Medical supplies", shipper:"Canadian Blood Services", origin:"Edmonton", klass:"temp", chain:"Dawson Creek and District Hospital"},
+  {name:"Fort St John Hospital",                     code:"31031", city:"Fort St John", bay:"Line-haul BC", kind:"Healthcare", days:[1,4,6], pieces:4, cargo:"Medical supplies", shipper:"Canadian Blood Services", origin:"Edmonton", klass:"temp", chain:"Fort St John Hospital"},
+  {name:"Peace Villa Long Term Care",                code:"31032", city:"Fort St John", bay:"Line-haul BC", kind:"Long-term care", days:[1,4,6], pieces:3, cargo:"Care supplies", shipper:"McKesson Canada", origin:"Edmonton", klass:"ltl", chain:"Peace Villa Long Term Care"},
+  {name:"Chetwynd Health Centre",                    code:"32010", city:"Chetwynd", bay:"Line-haul BC", kind:"Healthcare", days:[1,4,6], pieces:2, cargo:"Medical supplies", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Chetwynd Health Centre"},
+  {name:"Tumbler Ridge Health Centre",               code:"34004", city:"Tumbler Ridge", bay:"Line-haul BC", kind:"Healthcare", days:[1,4,6], pieces:2, cargo:"Medical supplies", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Tumbler Ridge Health Centre"},
+  {name:"Hudsons Hope Health Centre",                code:"36001", city:"Hudsons Hope", bay:"Line-haul BC", kind:"Healthcare", days:[1,4,6], pieces:2, cargo:"Medical supplies", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Hudsons Hope Health Centre"},
+  {name:"Peace River Community Health Centre",       code:"43009", city:"Peace River", bay:"Line-haul Peace", kind:"Healthcare", days:[1,4,6], pieces:3, cargo:"Medical supplies", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Peace River Community Health Centre"},
+  {name:"High Prairie Health Complex",               code:"44004", city:"High Prairie", bay:"Line-haul Peace", kind:"Healthcare", days:[1,4,6], pieces:3, cargo:"Medical supplies", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"High Prairie Health Complex"},
+  {name:"Fox Creek Healthcare Centre",               code:"20008", city:"Fox Creek", bay:"Line-haul East", kind:"Healthcare", days:[3,5,6], pieces:2, cargo:"Medical supplies", shipper:"McKesson Canada", origin:"Edmonton", klass:"temp", chain:"Fox Creek Healthcare Centre"},
+  {name:"Northwestern Polytechnic",                  code:"10164", city:"Grande Prairie", bay:"Retail", kind:"Education", days:[2,5], pieces:6, cargo:"Campus and lab supplies", shipper:"Staples Distribution", origin:"Edmonton", klass:"ltl", chain:"Northwestern Polytechnic"},
+  {name:"Northern Lights College Fort St John",      code:"31033", city:"Fort St John", bay:"Line-haul BC", kind:"Education", days:[1], pieces:4, cargo:"Campus supplies", shipper:"Staples Distribution", origin:"Edmonton", klass:"ltl", chain:"Northern Lights College Fort St John"},
+  {name:"Grande Prairie Public School Division",     code:"10165", city:"Grande Prairie", bay:"Retail", kind:"Education", days:[2,5], pieces:7, cargo:"School supplies", shipper:"Staples Distribution", origin:"Edmonton", klass:"ltl", chain:"Grande Prairie Public School Division"},
+  {name:"City of Grande Prairie Public Works",       code:"10166", city:"Grande Prairie", bay:"Industrial", kind:"Municipal", days:[2,5], pieces:6, cargo:"Fleet and works parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"City of Grande Prairie Public Works"},
+  {name:"County of Grande Prairie",                  code:"11011", city:"Clairmont", bay:"Nor-Lan", kind:"Municipal", days:[2,5], pieces:5, cargo:"Fleet and works parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"ltl", chain:"County of Grande Prairie"},
+  {name:"Canada Border Services Agency",             code:"10167", city:"Grande Prairie", bay:"Canada Customs", kind:"Government", days:[2], pieces:2, cargo:"Sealed documents", shipper:"CBSA Edmonton", origin:"Edmonton", klass:"highvalue", chain:"Canada Border Services Agency"},
+  {name:"Treaty 8 Administration",                   code:"31034", city:"Fort St John", bay:"Line-haul BC", kind:"First Nations", days:[4], pieces:3, cargo:"Office and program supplies", shipper:"Staples Distribution", origin:"Edmonton", klass:"ltl", chain:"Treaty 8 Administration"},
+  {name:"Sysco Grande Prairie Depot",                code:"10168", city:"Grande Prairie", bay:"Retail", kind:"Restaurant supply", days:[2,5,6], pieces:14, cargo:"Food service supply", shipper:"Sysco Distribution", origin:"Edmonton", klass:"temp", chain:"Sysco Grande Prairie Depot"},
+  {name:"Gordon Food Service Grande Prairie",        code:"10169", city:"Grande Prairie", bay:"Retail", kind:"Restaurant supply", days:[2,5,6], pieces:12, cargo:"Food service supply", shipper:"Sysco Distribution", origin:"Edmonton", klass:"temp", chain:"Gordon Food Service Grande Prairie"},
+  {name:"LRG Catering Camp Supply",                  code:"11012", city:"Clairmont", bay:"Nor-Lan", kind:"Food service", days:[2,5,6], pieces:10, cargo:"Camp catering supply", shipper:"Sysco Distribution", origin:"Edmonton", klass:"temp", chain:"LRG Catering Camp Supply"},
+  {name:"Pomeroy Hotel Grande Prairie",              code:"10170", city:"Grande Prairie", bay:"Retail", kind:"Hotel", days:[2,5,6], pieces:5, cargo:"Linens and amenities", shipper:"Sanitation Supply West", origin:"Edmonton", klass:"ltl", chain:"Pomeroy"},
+  {name:"Stonebridge Hotel Grande Prairie",          code:"10171", city:"Grande Prairie", bay:"Retail", kind:"Hotel", days:[2,5,6], pieces:4, cargo:"Linens and amenities", shipper:"Sanitation Supply West", origin:"Edmonton", klass:"ltl", chain:"Stonebridge Hotel Grande Prairie"},
+  {name:"Sandman Inn Fort St John",                  code:"31035", city:"Fort St John", bay:"Line-haul BC", kind:"Hotel", days:[1,4,6], pieces:4, cargo:"Linens and amenities", shipper:"Sanitation Supply West", origin:"Edmonton", klass:"ltl", chain:"Sandman Inn Fort St John"},
+  {name:"Pomeroy Hotel Fort St John",                code:"31036", city:"Fort St John", bay:"Line-haul BC", kind:"Hotel", days:[1,4,6], pieces:4, cargo:"Linens and amenities", shipper:"Sanitation Supply West", origin:"Edmonton", klass:"ltl", chain:"Pomeroy"},
+  {name:"SKECHERS Warehouse Outlet",                 code:"10172", city:"Grande Prairie", bay:"Prairie Mall", kind:"Footwear", days:[2,5], pieces:8, cargo:"Footwear cartons", shipper:"Skechers Canada", origin:"Edmonton", klass:"parcel", chain:"SKECHERS Warehouse Outlet"},
+  {name:"The Shoe Company",                          code:"10173", city:"Grande Prairie", bay:"Prairie Mall", kind:"Footwear", days:[2,5], pieces:6, cargo:"Footwear cartons", shipper:"Skechers Canada", origin:"Edmonton", klass:"parcel", chain:"The Shoe Company"},
+  {name:"SoftMoc Prairie Mall",                      code:"10174", city:"Grande Prairie", bay:"Prairie Mall", kind:"Footwear", days:[2,5], pieces:5, cargo:"Footwear cartons", shipper:"Skechers Canada", origin:"Edmonton", klass:"parcel", chain:"SoftMoc Prairie Mall"},
+  {name:"Quarks Prairie Mall",                       code:"10175", city:"Grande Prairie", bay:"Prairie Mall", kind:"Footwear", days:[5], pieces:4, cargo:"Boots and footwear", shipper:"Skechers Canada", origin:"Edmonton", klass:"parcel", chain:"Quarks Prairie Mall"},
+  {name:"Urban Trail",                               code:"10176", city:"Grande Prairie", bay:"Prairie Mall", kind:"Footwear", days:[2], pieces:3, cargo:"Footwear cartons", shipper:"Skechers Canada", origin:"Edmonton", klass:"parcel", chain:"Urban Trail"},
+  {name:"Action Prairie Mall",                       code:"10177", city:"Grande Prairie", bay:"Prairie Mall", kind:"Footwear", days:[5], pieces:4, cargo:"Skate and street footwear", shipper:"Skechers Canada", origin:"Edmonton", klass:"parcel", chain:"Action Prairie Mall"},
+  {name:"Boathouse Prairie Mall",                    code:"10178", city:"Grande Prairie", bay:"Prairie Mall", kind:"Apparel", days:[2,5], pieces:5, cargo:"Apparel cartons", shipper:"Pattison Apparel", origin:"Edmonton", klass:"parcel", chain:"Boathouse Prairie Mall"},
+  {name:"Prairie Mall Management",                   code:"10179", city:"Grande Prairie", bay:"Prairie Mall", kind:"Property", days:[5], pieces:2, cargo:"Mall operations freight", shipper:"Staples Distribution", origin:"Edmonton", klass:"ltl", chain:"Prairie Mall Management"},
+  {name:"Edwards Factory Outlet",                    code:"10180", city:"Grande Prairie", bay:"Retail", kind:"Workwear", days:[2,5], pieces:7, cargo:"Workwear and FR clothing", shipper:"Pattison Apparel", origin:"Edmonton", klass:"ltl", chain:"Edwards Factory Outlet"},
+  {name:"Sole Addiction",                            code:"10181", city:"Grande Prairie", bay:"Retail", kind:"Footwear", days:[2], pieces:3, cargo:"Comfort footwear", shipper:"Skechers Canada", origin:"Edmonton", klass:"parcel", chain:"Sole Addiction"},
+  {name:"Ernies Sports Experts",                     code:"10182", city:"Grande Prairie", bay:"Retail", kind:"Sporting goods", days:[2,5], pieces:10, cargo:"Sporting goods and bikes", shipper:"Amer Sports Canada", origin:"Edmonton", klass:"oversize", chain:"Ernies Sports Experts"},
+  {name:"Bartons Big Country",                       code:"10183", city:"Grande Prairie", bay:"Retail", kind:"Outdoor sports", days:[2,5], pieces:8, cargo:"Outdoor and hunting gear", shipper:"Amer Sports Canada", origin:"Edmonton", klass:"ltl", chain:"Bartons Big Country"},
+  {name:"Nevada Bobs Golf",                          code:"10184", city:"Grande Prairie", bay:"Retail", kind:"Golf retail", days:[5], pieces:4, cargo:"Golf equipment", shipper:"Amer Sports Canada", origin:"Edmonton", klass:"ltl", chain:"Nevada Bobs Golf"},
+  {name:"Trekkers Outdoor",                          code:"10185", city:"Grande Prairie", bay:"Retail", kind:"Outdoor sports", days:[2], pieces:3, cargo:"Running and outdoor gear", shipper:"Amer Sports Canada", origin:"Edmonton", klass:"parcel", chain:"Trekkers Outdoor"},
+  {name:"Midwest On Main",                           code:"10186", city:"Grande Prairie", bay:"Retail", kind:"Furniture", days:[2,5], pieces:6, cargo:"Furniture and appliances", shipper:"Palliser Furniture", origin:"Edmonton", klass:"oversize", chain:"Midwest On Main"},
+  {name:"Bama Furniture",                            code:"10187", city:"Grande Prairie", bay:"Retail", kind:"Furniture", days:[2,5], pieces:7, cargo:"Furniture", shipper:"Palliser Furniture", origin:"Edmonton", klass:"oversize", chain:"Bama Furniture"},
+  {name:"City Furniture and Appliances",             code:"10188", city:"Grande Prairie", bay:"Retail", kind:"Furniture", days:[2,5], pieces:8, cargo:"Furniture and appliances", shipper:"Palliser Furniture", origin:"Edmonton", klass:"oversize", chain:"City Furniture and Appliances"},
+  {name:"Totem Mall Fort St John",                   code:"31037", city:"Fort St John", bay:"Line-haul BC", kind:"Property", days:[1], pieces:4, cargo:"Mall tenant freight", shipper:"Pattison Apparel", origin:"Edmonton", klass:"parcel", chain:"Totem Mall Fort St John"},
+  {name:"Dawson Creek Mall",                         code:"30026", city:"Dawson Creek", bay:"Line-haul BC", kind:"Property", days:[1], pieces:3, cargo:"Mall tenant freight", shipper:"Pattison Apparel", origin:"Edmonton", klass:"parcel", chain:"Dawson Creek Mall"},
+  {name:"Common Ground Clothing",                    code:"30027", city:"Dawson Creek", bay:"Line-haul BC", kind:"Apparel", days:[4], pieces:3, cargo:"Apparel cartons", shipper:"Pattison Apparel", origin:"Edmonton", klass:"parcel", chain:"Common Ground Clothing"},
+  {name:"Tribal Traders",                            code:"30028", city:"Dawson Creek", bay:"Line-haul BC", kind:"Gift and home", days:[1], pieces:2, cargo:"Giftware and moccasins", shipper:"Pattison Apparel", origin:"Edmonton", klass:"parcel", chain:"Tribal Traders"},
+  {name:"B and T Dawson Creek",                      code:"30029", city:"Dawson Creek", bay:"Line-haul BC", kind:"Gift and home", days:[4], pieces:4, cargo:"Giftware and craft supplies", shipper:"Pattison Apparel", origin:"Edmonton", klass:"parcel", chain:"B and T Dawson Creek"},
+  {name:"Real Canadian Liquorstore Grande Prairie",  code:"10189", city:"Grande Prairie", bay:"Retail", kind:"Liquor", days:[2,5], pieces:9, cargo:"Liquor cases", shipper:"Beverage Distribution AB", origin:"Edmonton", klass:"highvalue", chain:"Real Canadian Liquorstore Grande Prairie"},
+  {name:"Valleyview Liquor Station",                 code:"16010", city:"Valleyview", bay:"Line-haul North", kind:"Liquor", days:[3], pieces:4, cargo:"Liquor cases", shipper:"Beverage Distribution AB", origin:"Edmonton", klass:"highvalue", chain:"Valleyview Liquor Station"},
+  {name:"Let R Buck Liquor Wembley",                 code:"14005", city:"Wembley", bay:"Line-haul North", kind:"Liquor", days:[3], pieces:3, cargo:"Liquor cases", shipper:"Beverage Distribution AB", origin:"Edmonton", klass:"highvalue", chain:"Let R Buck Liquor Wembley"},
+  {name:"CJs Liquor Unlimited Whitecourt",           code:"21015", city:"Whitecourt", bay:"Line-haul East", kind:"Liquor", days:[5], pieces:4, cargo:"Liquor cases", shipper:"Beverage Distribution AB", origin:"Edmonton", klass:"highvalue", chain:"CJs Liquor Unlimited Whitecourt"},
+  {name:"BC Liquor Store Fort St John",              code:"31038", city:"Fort St John", bay:"Line-haul BC", kind:"Liquor", days:[1,4], pieces:7, cargo:"Liquor cases", shipper:"Beverage Distribution BC", origin:"Edmonton", klass:"highvalue", chain:"BC Liquor Store Fort St John"},
+  {name:"BC Liquor Store Dawson Creek",              code:"30030", city:"Dawson Creek", bay:"Line-haul BC", kind:"Liquor", days:[1,4], pieces:6, cargo:"Liquor cases", shipper:"Beverage Distribution BC", origin:"Edmonton", klass:"highvalue", chain:"BC Liquor Store Dawson Creek"},
+  {name:"Spiritleaf Grande Prairie",                 code:"10190", city:"Grande Prairie", bay:"Retail", kind:"Cannabis", days:[2], pieces:3, cargo:"Cannabis cases", shipper:"Cannabis Distribution AB", origin:"Edmonton", klass:"highvalue", chain:"Spiritleaf"},
+  {name:"Canna Cabana Grande Prairie",               code:"10191", city:"Grande Prairie", bay:"Retail", kind:"Cannabis", days:[5], pieces:3, cargo:"Cannabis cases", shipper:"Cannabis Distribution AB", origin:"Edmonton", klass:"highvalue", chain:"Canna Cabana"},
+  {name:"Value Buds Grande Prairie",                 code:"10192", city:"Grande Prairie", bay:"Retail", kind:"Cannabis", days:[2], pieces:3, cargo:"Cannabis cases", shipper:"Cannabis Distribution AB", origin:"Edmonton", klass:"highvalue", chain:"Value Buds"},
+  {name:"Plantlife Grande Prairie",                  code:"10193", city:"Grande Prairie", bay:"Retail", kind:"Cannabis", days:[5], pieces:2, cargo:"Cannabis cases", shipper:"Cannabis Distribution AB", origin:"Edmonton", klass:"highvalue", chain:"Plantlife Grande Prairie"},
+  {name:"Fire and Flower Grande Prairie",            code:"10194", city:"Grande Prairie", bay:"Retail", kind:"Cannabis", days:[2], pieces:2, cargo:"Cannabis cases", shipper:"Cannabis Distribution AB", origin:"Edmonton", klass:"highvalue", chain:"Fire and Flower Grande Prairie"},
+  {name:"Spiritleaf Sexsmith",                       code:"12006", city:"Sexsmith", bay:"Line-haul North", kind:"Cannabis", days:[3], pieces:2, cargo:"Cannabis cases", shipper:"Cannabis Distribution AB", origin:"Edmonton", klass:"highvalue", chain:"Spiritleaf"},
+  {name:"Value Buds Whitecourt",                     code:"21016", city:"Whitecourt", bay:"Line-haul East", kind:"Cannabis", days:[3], pieces:2, cargo:"Cannabis cases", shipper:"Cannabis Distribution AB", origin:"Edmonton", klass:"highvalue", chain:"Value Buds"},
+  {name:"Canna Cabana Fort St John",                 code:"31039", city:"Fort St John", bay:"Line-haul BC", kind:"Cannabis", days:[1], pieces:3, cargo:"Cannabis cases", shipper:"Cannabis Distribution BC", origin:"Edmonton", klass:"highvalue", chain:"Canna Cabana"},
+  {name:"Peace Country Print and Sign",              code:"10195", city:"Grande Prairie", bay:"Industrial", kind:"Print and sign", days:[2,5], pieces:5, cargo:"Paper, ink, vinyl", shipper:"Staples Distribution", origin:"Edmonton", klass:"ltl", chain:"Peace Country Print and Sign"},
+  {name:"Speedpro Signs Grande Prairie",             code:"10196", city:"Grande Prairie", bay:"Industrial", kind:"Print and sign", days:[2], pieces:4, cargo:"Vinyl and substrate", shipper:"Staples Distribution", origin:"Edmonton", klass:"oversize", chain:"Speedpro Signs Grande Prairie"},
+  {name:"Bee Clean Building Maintenance",            code:"10197", city:"Grande Prairie", bay:"Industrial", kind:"Janitorial supply", days:[2,5], pieces:7, cargo:"Cleaning chemical and paper", shipper:"Sanitation Supply West", origin:"Edmonton", klass:"hazmat", chain:"Bee Clean Building Maintenance"},
+  {name:"Swish Maintenance Grande Prairie",          code:"10198", city:"Grande Prairie", bay:"Industrial", kind:"Janitorial supply", days:[2,5], pieces:6, cargo:"Sanitation supply", shipper:"Sanitation Supply West", origin:"Edmonton", klass:"hazmat", chain:"Swish Maintenance Grande Prairie"},
+  {name:"Dulux Paints Grande Prairie",               code:"10199", city:"Grande Prairie", bay:"Trades", kind:"Paint supply", days:[2,5], pieces:6, cargo:"Paint and coatings", shipper:"PPG Refinish", origin:"Edmonton", klass:"hazmat", chain:"Dulux Paints Grande Prairie"},
+  {name:"Sherwin-Williams Grande Prairie",           code:"10200", city:"Grande Prairie", bay:"Trades", kind:"Paint supply", days:[2,5], pieces:6, cargo:"Paint and coatings", shipper:"PPG Refinish", origin:"Edmonton", klass:"hazmat", chain:"Sherwin-Williams Grande Prairie"},
+  {name:"Nufloors Grande Prairie",                   code:"10201", city:"Grande Prairie", bay:"Trades", kind:"Flooring", days:[2,5], pieces:7, cargo:"Flooring and tile", shipper:"Home Depot Distribution", origin:"Edmonton", klass:"oversize", chain:"Nufloors Grande Prairie"},
+  {name:"Aqua Tech Pool and Spa",                    code:"10202", city:"Grande Prairie", bay:"Trades", kind:"Pool and spa", days:[2], pieces:4, cargo:"Pool chemical and parts", shipper:"Sanitation Supply West", origin:"Edmonton", klass:"hazmat", chain:"Aqua Tech Pool and Spa"},
+  {name:"Peace Landscaping and Nursery",             code:"10203", city:"Grande Prairie", bay:"Retail", kind:"Landscaping", days:[2,5], pieces:5, cargo:"Nursery stock and supplies", shipper:"Peavey Distribution", origin:"Edmonton", klass:"ltl", chain:"Peace Landscaping and Nursery"},
+  {name:"Grande Prairie Storage and Moving",         code:"10204", city:"Grande Prairie", bay:"Retail", kind:"Storage and moving", days:[2], pieces:4, cargo:"Packing supplies", shipper:"Staples Distribution", origin:"Edmonton", klass:"ltl", chain:"Grande Prairie Storage and Moving"},
+  {name:"Peace Region Linen Service",                code:"10205", city:"Grande Prairie", bay:"Industrial", kind:"Laundry and linen", days:[2,5], pieces:6, cargo:"Linens and detergent", shipper:"Sanitation Supply West", origin:"Edmonton", klass:"ltl", chain:"Peace Region Linen Service"},
+  {name:"GFL Environmental Grande Prairie",          code:"10206", city:"Grande Prairie", bay:"Industrial", kind:"Waste management", days:[2], pieces:4, cargo:"Bins and parts", shipper:"Gregg Distributors", origin:"Edmonton", klass:"oversize", chain:"GFL Environmental Grande Prairie"},
+  {name:"Servus Credit Union Grande Prairie",        code:"10207", city:"Grande Prairie", bay:"Retail", kind:"Financial", days:[5], pieces:2, cargo:"Secure documents and supplies", shipper:"Staples Distribution", origin:"Edmonton", klass:"highvalue", chain:"Servus Credit Union Grande Prairie"},
+  {name:"Oliver Funeral Chapel",                     code:"10208", city:"Grande Prairie", bay:"Retail", kind:"Funeral home", days:[2], pieces:2, cargo:"Caskets and supplies", shipper:"Palliser Furniture", origin:"Edmonton", klass:"oversize", chain:"Oliver Funeral Chapel"},
+  {name:"Eastlink Grande Prairie",                   code:"10209", city:"Grande Prairie", bay:"Trades", kind:"Telecom", days:[5], pieces:4, cargo:"Network hardware", shipper:"Gregg Distributors", origin:"Edmonton", klass:"highvalue", chain:"Eastlink Grande Prairie"}
+];
+
+/* handling notes keyed by what the cargo actually is */
+var HANDLING = {
+  "Blood products":"Room temp — deliver immediately",
+  "Chilled grocery":"Keep chilled",
+  "Pharmacy totes":"Signature required",
+  "Sealed documents":"Signature required",
+  "Custom fabrication":"Heavy — two person lift",
+  "Heavy truck parts":"Heavy — two person lift",
+  "Springs and brake kits":"Heavy — two person lift"
+};
+
+/* ============================================================
+   STATE
+   ============================================================ */
+var STATUS = ["On truck","Checked in","Sorted to bay","Out for delivery","Delivered"];
+var gDay        = new Date().getDay();   /* which service day we are looking at */
+var gManifest   = [];
+var gScreen     = "scan";
+var gCameraOn   = false;
+var gCamera     = null;
+var gLastCode   = "";
+var gLastTime   = 0;
+var gFeed       = [];
+var gAccounts_source = "built in";                    /* ticker tape of dock activity */
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+function digitsOnly(text){
+  var out = "", ch;
+  for (var i = 0; i < text.length; i++){
+    ch = text.charAt(i);
+    if (ch >= "0" && ch <= "9") { out += ch; }
+  }
+  if (out.length === 11 && out.charAt(0) === "1") { out = out.substring(1); }
+  return out;
+}
+/* An account code prints as route-serial, e.g. 10042 -> 10-042,
+   so the destination half reads at a glance on the dock. */
+function prettyCode(c){
+  if (c.length !== 5) { return c; }
+  return c.substring(0,2) + "-" + c.substring(2);
+}
+function nowText(){
+  var d = new Date();
+  function two(n){ return n < 10 ? "0" + n : "" + n; }
+  return two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds());
+}
+function esc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+/* An unmapped city returns "??" rather than quietly defaulting to the
+   GP hub. A silent default would route freight to the wrong terminal
+   and nobody would ever see it. selfCheck() turns that into a visible
+   banner at startup. */
+function depotOf(city){ return CITY_DEPOT[city] || "??"; }
+
+/* ============================================================
+   WHAT ROLLS ON A GIVEN DAY
+   Saturday carries health and food accounts with no named run,
+   and nothing moves on Sunday.
+   ============================================================ */
+function runsOnDay(day){
+  var runs = DAY_RUNS[day] || [];
+  if (runs.length > 0) { return runs.join(" + "); }
+  return (day === 6) ? "essentials only" : "no freight";
+}
+
+/* ============================================================
+   READ A WAYBILL NUMBER
+   Returns {code, city, depot, serial} or null when the prefix
+   is not one of ours — that is how a foreign carrier's label
+   gets spotted at the dock.
+   ============================================================ */
+function readWaybill(wb){
+  if (!wb || wb.length !== 6) { return null; }
+  var code = wb.substring(0, 2);
+  var city = CODE_CITY[code];
+  if (!city) { return null; }
+  return { code:code, city:city, depot:depotOf(city), serial:wb.substring(2) };
+}
+
+/* ============================================================
+   SELF-CHECK — runs before the first screen paints
+   Catches the failures that are otherwise invisible: a city no
+   terminal serves, two accounts sharing a barcode, a bay that
+   is not on the wall, an empty schedule.
+   ============================================================ */
+function selfCheck(){
+  var problems = [], i, k, a, seen = {};
+
+  for (i = 0; i < ACCOUNTS.length; i++){
+    a = ACCOUNTS[i];
+
+    if (depotOf(a.city) === "??"){
+      problems.push(a.name + " is in " + a.city + ", which no terminal serves");
+    }
+    if (depotOf(a.origin) === "??"){
+      problems.push(a.name + " ships out of " + a.origin + ", which no terminal serves");
+    }
+    if (!ROUTE_CODE[a.city]){
+      problems.push(a.name + " is in " + a.city + ", which has no waybill route code");
+    } else if (depotOf(CODE_CITY[ROUTE_CODE[a.city]]) !== depotOf(a.city)){
+      problems.push(a.name + " - the route code for " + a.city + " points at the wrong terminal");
+    }
+    if (BAY_ORDER.indexOf(a.bay) === -1){
+      problems.push(a.name + " sorts to bay " + a.bay + ", which is not on the wall");
+    }
+    if (!a.code || a.code.length !== 5){
+      problems.push(a.name + " has a bad account code: " + a.code);
+    } else if (a.code.substring(0, 2) !== ROUTE_CODE[a.city]){
+      problems.push(a.name + " has code " + a.code + " but " + a.city +
+                    " is route " + ROUTE_CODE[a.city]);
+    }
+    if (!a.days || a.days.length === 0){
+      problems.push(a.name + " has no shipping days");
+    }
+    if (!(a.pieces > 0)){
+      problems.push(a.name + " has a contract of " + a.pieces + " pieces");
+    }
+    if (seen[a.code]){
+      problems.push(a.name + " shares the barcode " + a.code + " with " + seen[a.code]);
+    }
+    seen[a.code] = a.name;
+  }
+  return problems;
+}
+
+/* deterministic wobble so a given account on a given day always
+   produces the same piece count — the demo stays reproducible */
+function wobble(seedText, day, span){
+  var h = 7, i;
+  for (i = 0; i < seedText.length; i++){ h = (h * 31 + seedText.charCodeAt(i)) % 100003; }
+  h = (h * 17 + day * 613) % 100003;
+  return h % span;
+}
+
+/* ============================================================
+   BUILD THE DAY'S MANIFEST FROM THE ACCOUNT DATABASE
+   Only accounts scheduled for this weekday get a waybill, and
+   the piece count is their contracted average nudged a little.
+   Expected pieces come straight from the account record, which
+   is what lets the Accounts screen check our work.
+   ============================================================ */
+/* ============================================================
+   HELPER - CLAIM THE NEXT FREE SERIAL UNDER A ROUTE CODE
+   Serials run 1000-9999 and wrap, so a route code can carry
+   9000 shipments in a day before it runs out
+   ============================================================ */
+function nextWaybill(prefix, start, used){
+  var serial = 1000 + (start % 9000);
+  var tries = 0;
+
+  while (used[prefix + serial] && tries < 9000){
+    serial++;
+    if (serial > 9999) { serial = 1000; }
+    tries++;
+  }
+
+  used[prefix + serial] = true;
+  return prefix + serial;
+}
+
+function buildManifest(day){
+  var list = [], i, a, pieces, wb, used = {};
+
+  for (i = 0; i < ACCOUNTS.length; i++){
+    a = ACCOUNTS[i];
+    if (a.days.indexOf(day) === -1) { continue; }
+
+    /* actual pieces tendered can run a little over or under contract */
+    pieces = a.pieces + wobble(a.name, day, 3) - 1;
+    if (pieces < 1) { pieces = 1; }
+
+    /* Six digits: the two digit route code for the destination, then
+       a four digit serial. Reading the number tells you the terminal
+       and the town without any lookup.
+
+       The serial starts from a hash so an account tends to keep the
+       same number day to day, but a hash cannot promise uniqueness --
+       with ninety shipments a day two of them will eventually land on
+       the same value. So if the number is already taken we step to
+       the next free one. That makes every waybill unique by
+       construction, and still reproducible, because the manifest is
+       always built in the same order. */
+    wb = nextWaybill(ROUTE_CODE[a.city] || "00",
+                     wobble(a.code + "|" + a.name, day, 9000), used);
+
+    list.push({
+      wb:        wb,
+      code:      a.code,
+      consignee: a.name,
+      city:      a.city,
+      bay:       a.bay,
+      kind:      a.kind,
+      cargo:     a.cargo,
+      shipper:   a.shipper,
+      origin:    a.origin,
+      depot:     depotOf(a.origin),
+      dest:      depotOf(a.city),
+      expected:  a.pieces,
+      pieces:    pieces,
+      scanned:   0,
+      lbs:       6 + wobble(a.cargo + a.name, day, 90),
+      terms:     (wobble(a.name, day, 2) === 0) ? "PrePaid" : "Collect",
+      service:   "Standard 24-48 hr",
+      handling:  HANDLING[a.cargo] || "",
+      status:    0,
+      log:       []
+    });
+  }
+  return list;
+}
+
+function findShipment(code){
+  for (var i = 0; i < gManifest.length; i++){
+    if (gManifest[i].code === code) { return gManifest[i]; }
+  }
+  return null;
+}
+
+/* ============================================================
+   TOTALS — one pass, used by every screen
+   ============================================================ */
+function totals(){
+  var t = { waybills:0, pieces:0, scanned:0, complete:0, short:0, contract:0, overUnder:0 }, i, s;
+  for (i = 0; i < gManifest.length; i++){
+    s = gManifest[i];
+    t.waybills++;
+    t.pieces   += s.pieces;
+    t.scanned  += s.scanned;
+    t.contract += s.expected;
+    if (s.scanned >= s.pieces) { t.complete++; } else { t.short++; }
+  }
+  t.overUnder = t.pieces - t.contract;
+  return t;
+}
+
+/* ============================================================
+   FEEDBACK — beep + haptics, brighter when a waybill completes
+   ============================================================ */
+function feedback(done){
+  if (navigator.vibrate) { navigator.vibrate(done ? [70,60,70] : 80); }
+  try{
+    var ctx = new (window.AudioContext || window.webkitAudioContext)();
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.frequency.value = done ? 1180 : 880;
+    gain.gain.value = 0.08;
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.11);
+  } catch(e){ /* audio is a bonus, never an error */ }
+}
+
+/* ============================================================
+   CORE — ONE SCAN CHECKS IN ONE PIECE
+   ============================================================ */
+function handleScan(raw){
+  var code = digitsOnly(raw), s, done;
+  if (code === "") { return; }
+
+  s = findShipment(code);
+
+  if (s === null){
+    document.getElementById("scanResult").innerHTML =
+      '<div class="wb"><div class="wb-top"><div class="no">Unknown<b>NO MATCH</b></div></div>' +
+      '<div class="specs" style="padding:16px;">Nothing on the ' + DAY_NAMES[gDay] +
+      ' manifest is consigned to <b>' + esc(prettyCode(code)) + '</b>. ' +
+      'Check the waybill, or the account may not be scheduled today.</div></div>';
+    return;
+  }
+
+  if (s.scanned >= s.pieces){
+    s.log.push(nowText() + "  extra scan — all " + s.pieces + " pieces already in");
+  } else {
+    s.scanned++;
+    if (s.status < 1) { s.status = 1; }
+    if (s.scanned === s.pieces){
+      s.status = 2;
+      s.log.push(nowText() + "  piece " + s.scanned + " of " + s.pieces + " — COMPLETE, sort to " + s.bay);
+      pushFeed(s.consignee, "ALL IN " + s.pieces, "up");
+    } else {
+      s.log.push(nowText() + "  piece " + s.scanned + " of " + s.pieces + " checked in");
+      pushFeed(s.consignee, s.scanned + "/" + s.pieces, "flat");
+    }
+  }
+
+  done = (s.scanned === s.pieces);
+  feedback(done);
+  document.getElementById("scanResult").innerHTML = waybillHtml(s, true, "sbar");
+  drawBarcode("sbar", s.code);
+  paintScanTotals();
+  renderTape();
+}
+
+function pushFeed(name, val, dir){
+  gFeed.unshift({ name:name, val:val, dir:dir });
+  if (gFeed.length > 14) { gFeed.pop(); }
+}
+
+/* ============================================================
+   RENDER — ONE WAYBILL CARD
+   ============================================================ */
+function waybillHtml(s, withLog, svgId){
+  var remaining = s.pieces - s.scanned;
+  var pct = Math.round(s.scanned / s.pieces * 100);
+  var cls = "count zero", state = "on truck";
+  var h = "";
+
+  if (s.scanned >= s.pieces)     { cls = "count full";    state = "all in"; }
+  else if (s.scanned > 0)        { cls = "count partial"; state = remaining + " still out"; }
+  else                           { state = s.pieces + " expected"; }
+
+  h += '<div class="wb">';
+  var rw = readWaybill(s.wb);
+  h += '<div class="wb-top"><div class="no">Waybill';
+  if (rw){
+    h += '<b><i>' + esc(rw.code) + '</i>' + esc(rw.serial) + '</b>';
+    h += '<small>' + esc(rw.code) + ' = ' + esc(rw.city) + '</small>';
+  } else {
+    h += '<b>' + esc(s.wb) + '</b>';
+  }
+  h += '</div>';
+  h += '<div class="svc">' + esc(s.service) + '<br>' + esc(s.terms) + ' &middot; ' + esc(s.depot) + '&rarr;' + esc(s.dest) + '</div></div>';
+
+  h += '<div class="' + cls + '"><div class="n mono">' + s.scanned + '<s>of</s>' + s.pieces + '</div>';
+  h += '<div class="state">' + esc(state) + '</div></div>';
+
+  h += '<div class="meter' + (s.scanned >= s.pieces ? ' full' : '') + '"><i style="width:' + pct + '%"></i></div>';
+
+  if (s.handling !== ""){ h += '<div class="flag">&#9888; ' + esc(s.handling) + '</div>'; }
+
+  h += '<div class="lane"><span class="lbl">From</span><br>' + esc(s.shipper) + ' &middot; ' + esc(s.origin);
+  h += '<div class="hop">&#9660;&nbsp; ' + esc(s.depot) + ' line-haul &rarr; GP hub &rarr; ' + esc(s.dest) + '</div>';
+  h += '<span class="lbl">To</span><br><span class="to">' + esc(s.consignee) + '</span> &middot; ' + esc(s.city) + '</div>';
+
+  h += '<div class="bay"><span>Sort to bay</span><b>' + esc(s.bay) + '</b></div>';
+
+  h += '<div class="specs">' + esc(s.cargo) + ' &middot; <b>' + s.lbs + ' lbs</b> per piece &middot; ' + esc(s.kind);
+  h += '<br>Contract calls for <b>' + s.expected + '</b> pieces &middot; tendered <b>' + s.pieces + '</b>';
+  h += '<br>Status: <b>' + esc(STATUS[s.status]) + '</b></div>';
+
+  h += '<svg id="' + svgId + '"></svg>';
+  h += '<div class="num">' + esc(prettyCode(s.code)) + '</div>';
+
+  if (withLog && s.log.length > 0){
+    h += '<div class="log">';
+    for (var k = s.log.length - 1; k >= 0; k--){
+      h += '<div' + (s.log[k].indexOf("COMPLETE") !== -1 ? ' class="hit"' : '') + '>' + esc(s.log[k]) + '</div>';
+    }
+    h += '</div>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function drawBarcode(id, code){
+  /* barcode ink follows the colour mode so it stays scannable */
+  var BAR_INK = (gTheme === "light") ? "#1d0901" : "#fef3ed";
+  var el = document.getElementById(id);
+  if (el && window.JsBarcode){
+    JsBarcode(el, code, { format:"CODE128", width:2, height:44, fontSize:0, margin:6,
+                          background:"transparent", lineColor:BAR_INK });
+  }
+}
+
+/* ============================================================
+   TICKER TAPE — live dock activity
+   ============================================================ */
+function renderTape(){
+  var el = document.getElementById("tape"), i, f, run = "";
+  if (!el) { return; }
+
+  var feed = gFeed.slice(0);
+  if (feed.length === 0){
+    var t = totals();
+    feed = [ {name:"Manifest", val:t.waybills + " waybills", dir:"flat"},
+             {name:"Pieces due", val:String(t.pieces), dir:"flat"},
+             {name:"Checked in", val:String(t.scanned), dir:"flat"},
+             {name:"Still out", val:String(t.pieces - t.scanned), dir:"dn"} ];
+  }
+
+  for (i = 0; i < feed.length; i++){
+    f = feed[i];
+    var mark = f.dir === "up" ? "&#9650;" : (f.dir === "dn" ? "&#9660;" : "&#9632;");
+    run += '<span class="tick"><b>' + esc(f.name) + '</b><i>' + esc(f.val) + '</i><em class="' + f.dir + '">' + mark + '</em></span>';
+  }
+  el.innerHTML = '<div class="tape-run">' + run + run + '</div>';
+}
+
+/* ============================================================
+   SCREEN 1 — SCAN
+   ============================================================ */
+function renderScan(){
+  var t = totals();
+  var h = "";
+
+  h += '<div class="hero rise">';
+  h += '<div class="eyebrow">' + DAY_NAMES[gDay] + ' &middot; ' + esc(runsOnDay(gDay)) + '</div>';
+  h += '<div class="figure mono" id="figScanned">' + t.scanned + '</div>';
+  h += '<div class="sub">of ' + t.pieces + ' pieces checked in across ' + t.waybills + ' waybills</div>';
+  h += '<div class="split"><div><b class="mono" id="figComplete">' + t.complete + '</b><span>complete</span></div>';
+  h += '<div><b class="mono" id="figShort">' + t.short + '</b><span>short</span></div>';
+  h += '<div><b class="mono" id="figOut">' + (t.pieces - t.scanned) + '</b><span>still out</span></div></div>';
+  h += '</div>';
+
+  h += '<div class="tape" id="tape"></div>';
+
+  h += '<div class="rise">';
+  h += '<div class="notice" id="camNotice"></div>';
+  if (inFrame()){
+    h += '<div class="warnbar" style="margin-bottom:10px;">';
+    h += '<b>&#9888; Camera is unavailable inside this preview</b>';
+    h += 'Frames cannot open a camera. Everything else on this screen works normally &mdash; ';
+    h += 'tap a waybill in the list below to check a piece in, or type an account code. ';
+    h += 'For real scanning, open this page in its own tab or on your phone.';
+    h += '</div>';
+    h += '<button class="btn wide ghost" onclick="openInTab()">Open in a new tab</button>';
+  } else {
+    h += '<button class="btn wide" id="camBtn" onclick="toggleCamera()">Start camera</button>';
+  }
+  h += '<div id="reader"></div>';
+  h += '<div class="inrow"><input id="codeInput" inputmode="numeric" autocomplete="off" placeholder="10-042">';
+  h += '<button class="btn" onclick="submitTyped()">Scan</button></div>';
+  h += '<p class="note">The barcode is the <b>PCX account code</b> &mdash; five digits, the first two naming the destination. Scan it, type it, or let a handheld wedge scanner type it; dashes and spaces are ignored. Every scan checks in one piece.</p>';
+  h += '</div>';
+
+  h += '<div id="scanResult" class="rise"></div>';
+
+  h += '<h2 class="sec rise">Waiting on the dock</h2>';
+  h += '<div class="rise" id="scanPending"></div>';
+
+  document.getElementById("sc-scan").innerHTML = h;
+  renderTape();
+  renderPending();
+  bindInput();
+}
+
+function renderPending(){
+  var el = document.getElementById("scanPending"), i, s, h = "", cls, txt;
+  if (!el) { return; }
+
+  for (i = 0; i < gManifest.length; i++){
+    s = gManifest[i];
+    if (s.scanned >= s.pieces) { continue; }
+    cls = s.scanned > 0 ? "pill warn" : "pill idle";
+    txt = s.scanned + "/" + s.pieces;
+    h += '<div class="row tap" onclick="tapScan(\'' + s.code + '\')">';
+    h += '<div class="grow"><b>' + esc(s.consignee) + '</b>';
+    h += '<small>' + esc(s.cargo) + ' &middot; bay ' + esc(s.bay) + ' &middot; ' + esc(prettyCode(s.code)) + '</small></div>';
+    h += '<span class="' + cls + '">' + txt + '</span></div>';
+  }
+  if (h === ""){ h = '<div class="row"><div class="grow"><b>Dock is clear.</b><small>Every waybill on the ' + DAY_NAMES[gDay] + ' manifest is complete.</small></div><span class="pill ok">DONE</span></div>'; }
+  el.innerHTML = h;
+}
+
+function paintScanTotals(){
+  var t = totals();
+  setFig("figScanned",  t.scanned);
+  setFig("figComplete", t.complete);
+  setFig("figShort",    t.short);
+  setFig("figOut",      t.pieces - t.scanned);
+  renderPending();
+}
+function setFig(id, val){
+  var el = document.getElementById(id);
+  if (el) { countUp(el, val); }
+}
+
+/* 900 ms cubic ease-out roll-up on the big figures */
+function countUp(el, to){
+  var from = parseInt(el.textContent, 10);
+  if (isNaN(from)) { from = 0; }
+  if (from === to) { el.textContent = to; return; }
+  var t0 = performance.now();
+  function step(now){
+    var p = Math.min(1, (now - t0) / 900);
+    var e = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(from + (to - from) * e);
+    if (p < 1) { requestAnimationFrame(step); }
+  }
+  requestAnimationFrame(step);
+}
+
+function tapScan(code){
+  handleScan(code);
+  go("scan");
+  window.scrollTo({ top:0, behavior:"smooth" });
+}
+function submitTyped(){
+  var el = document.getElementById("codeInput");
+  handleScan(el.value);
+  el.value = "";
+  el.focus();
+}
+function bindInput(){
+  var el = document.getElementById("codeInput");
+  if (el){
+    el.addEventListener("keydown", function(ev){ if (ev.key === "Enter") { submitTyped(); } });
+  }
+}
+
+/* ============================================================
+   SCREEN 2 — ACCOUNTS
+   The client book, grouped by where the freight is going.
+   Every row opens a detail sheet. Three groupings are offered
+   because the dock thinks in three ways: by town when routing,
+   by terminal when planning line-haul, and by brand when a
+   chain calls about "our order" and means one of five shops.
+   ============================================================ */
+var gGroupBy = "city";
+
+/* city display order — hub first, then out along each corridor */
+var CITY_ORDER = ["Grande Prairie","Clairmont","Sexsmith","Beaverlodge","Wembley",
+  "Hythe","Valleyview","Fox Creek","Whitecourt","Edmonton","Calgary",
+  "Dawson Creek","Fort St John","Chetwynd","Taylor","Tumbler Ridge","Pouce Coupe",
+  "Hudsons Hope","Spirit River","Rycroft","Fairview","Peace River","High Prairie"];
+
+function cityRank(city){
+  var i = CITY_ORDER.indexOf(city);
+  return i === -1 ? 999 : i;
+}
+
+function setGroup(mode){
+  gGroupBy = mode;
+  renderAccounts();
+  revealAll();
+}
+
+/* ------------------------------------------------------------
+   Build the groups: returns [{key, sub, rows:[account,...]}]
+   ------------------------------------------------------------ */
+function accountGroups(){
+  var groups = [], index = {}, i, a, key, sub, g;
+
+  for (i = 0; i < ACCOUNTS.length; i++){
+    a = ACCOUNTS[i];
+
+    if (gGroupBy === "city"){
+      key = a.city;
+      sub = depotOf(a.city) + " terminal";
+    } else if (gGroupBy === "depot"){
+      key = depotOf(a.city);
+      sub = key === "GP" ? "Grande Prairie hub" : (key === "EDM" ? "Edmonton south" : "Fort St John BC");
+    } else {
+      key = a.chain;
+      sub = "";
+    }
+
+    if (index[key] === undefined){
+      index[key] = groups.length;
+      groups.push({ key:key, sub:sub, rows:[] });
+    }
+    groups[index[key]].rows.push(a);
+  }
+
+  /* order the groups the way the network is laid out */
+  if (gGroupBy === "city"){
+    groups.sort(function(x, y){ return cityRank(x.key) - cityRank(y.key); });
+  } else if (gGroupBy === "depot"){
+    var rank = { "GP":0, "EDM":1, "FSJ":2, "??":3 };
+    groups.sort(function(x, y){ return (rank[x.key] || 9) - (rank[y.key] || 9); });
+  } else {
+    /* chains with several shops first, then singles alphabetically */
+    groups.sort(function(x, y){
+      if (y.rows.length !== x.rows.length) { return y.rows.length - x.rows.length; }
+      return x.key < y.key ? -1 : 1;
+    });
+  }
+
+  for (i = 0; i < groups.length; i++){
+    groups[i].rows.sort(function(x, y){ return x.name < y.name ? -1 : 1; });
+  }
+  return groups;
+}
+
+function renderAccounts(){
+  var h = "", i, k, g, a, kinds = {}, weekPieces = 0, dueToday = 0, problems = selfCheck();
+
+  for (i = 0; i < ACCOUNTS.length; i++){
+    a = ACCOUNTS[i];
+    kinds[a.kind] = (kinds[a.kind] || 0) + 1;
+    weekPieces += a.pieces * a.days.length;
+    if (a.days.indexOf(gDay) !== -1) { dueToday++; }
+  }
+
+  var chains = {}, multi = 0;
+  for (i = 0; i < ACCOUNTS.length; i++){ chains[ACCOUNTS[i].chain] = (chains[ACCOUNTS[i].chain] || 0) + 1; }
+  for (k in chains){ if (chains[k] > 1) { multi++; } }
+
+  h += '<div class="hero rise"><div class="eyebrow">Accounts under contract</div>';
+  h += '<div class="figure mono">' + ACCOUNTS.length + '</div>';
+  h += '<div class="sub">' + dueToday + ' due ' + DAY_NAMES[gDay] + ' &middot; about ' + weekPieces + ' pieces a week</div>';
+  h += '<div class="split"><div><b class="mono">' + CITY_ORDER.filter(function(c){
+         return ACCOUNTS.some(function(x){ return x.city === c; }); }).length + '</b><span>towns</span></div>';
+  h += '<div><b class="mono">' + multi + '</b><span>chains</span></div>';
+  h += '<div><b class="mono">' + Object.keys(kinds).length + '</b><span>trades</span></div></div></div>';
+
+  /* the self-check result is shown, not swallowed */
+  if (problems.length > 0){
+    h += '<div class="warnbar rise"><b>&#9888; ' + problems.length + ' data problems</b>';
+    for (i = 0; i < problems.length && i < 6; i++){ h += esc(problems[i]) + '<br>'; }
+    if (problems.length > 6){ h += 'and ' + (problems.length - 6) + ' more.'; }
+    h += '</div>';
+  }
+
+  h += '<div class="seg rise">';
+  h += '<button class="' + (gGroupBy === "city"  ? "on" : "") + '" onclick="setGroup(\'city\')">By town</button>';
+  h += '<button class="' + (gGroupBy === "depot" ? "on" : "") + '" onclick="setGroup(\'depot\')">By terminal</button>';
+  h += '<button class="' + (gGroupBy === "chain" ? "on" : "") + '" onclick="setGroup(\'chain\')">By chain</button>';
+  h += '</div>';
+
+  var groups = accountGroups();
+
+  for (i = 0; i < groups.length; i++){
+    g = groups[i];
+
+    var gPieces = 0, gDue = 0;
+    for (k = 0; k < g.rows.length; k++){
+      gPieces += g.rows[k].pieces;
+      if (g.rows[k].days.indexOf(gDay) !== -1) { gDue++; }
+    }
+
+    h += '<div class="grp rise"><div class="t">' + esc(g.key);
+    if (g.sub !== ""){ h += '<small>' + esc(g.sub) + '</small>'; }
+    h += '</div><div class="n">' + g.rows.length + ' account' + (g.rows.length === 1 ? '' : 's') +
+         '<br>' + gDue + ' due ' + DAY_NAMES[gDay] + '</div></div>';
+
+    h += '<div class="rise">';
+    for (k = 0; k < g.rows.length; k++){
+      a = g.rows[k];
+      var due = a.days.indexOf(gDay) !== -1;
+      var ship = due ? findShipment(a.code) : null;
+
+      var pill = 'pill idle', txt = 'not due';
+      if (due){
+        if (ship && ship.scanned >= ship.pieces) { pill = 'pill ok';   txt = 'ALL IN'; }
+        else if (ship && ship.scanned > 0)       { pill = 'pill warn'; txt = ship.scanned + '/' + ship.pieces; }
+        else                                      { pill = 'pill';     txt = 'due ' + a.pieces; }
+      }
+
+      h += '<div class="row tap" onclick="openSheet(\'' + a.code + '\')" role="button" tabindex="0">';
+      h += '<div class="grow"><b>' + esc(a.name);
+      if (chains[a.chain] > 1 && gGroupBy !== "chain"){
+        h += '<span class="chain-tag">' + esc(a.chain) + '</span>';
+      }
+      h += '</b><small>' + esc(a.kind) + ' &middot; ' + esc(a.cargo) +
+           ' &middot; <b>' + esc(a.klass) + '</b></small>';
+      if (gGroupBy === "chain"){ h += '<small>' + esc(a.city) + '</small>'; }
+      h += '</div><span class="' + pill + '">' + esc(txt) + '</span><span class="chev">&#8250;</span></div>';
+    }
+    h += '</div>';
+  }
+
+  document.getElementById("sc-accounts").innerHTML = h;
+}
+
+/* ============================================================
+   ACCOUNT DETAIL SHEET
+   ============================================================ */
+function openSheet(code){
+  var i = -1, k, a = null, ship, sibs = [];
+
+  for (k = 0; k < ACCOUNTS.length; k++){
+    if (ACCOUNTS[k].code === code) { a = ACCOUNTS[k]; i = k; }
+  }
+  if (a === null) { return; }
+
+  for (k = 0; k < ACCOUNTS.length; k++){
+    if (ACCOUNTS[k].chain === a.chain && ACCOUNTS[k].code !== a.code) { sibs.push(ACCOUNTS[k]); }
+  }
+
+  ship = findShipment(a.code);
+
+  var h = '';
+  h += '<div class="sheet-title">' + esc(a.name) + '</div>';
+  h += '<div class="sheet-sub">' + esc(a.kind) + ' &middot; ' + esc(a.city) +
+       ' &middot; ' + depotOf(a.city) + ' terminal</div>';
+
+  h += '<div class="week">';
+  for (k = 1; k <= 6; k++){
+    h += '<i class="' + (a.days.indexOf(k) !== -1 ? 'on' : '') + (k === gDay ? ' today' : '') + '">' +
+         DAY_NAMES[k].charAt(0) + '</i>';
+  }
+  h += '<i class="' + (a.days.indexOf(0) !== -1 ? 'on' : '') + (gDay === 0 ? ' today' : '') + '">S</i>';
+  h += '</div>';
+
+  h += '<div class="kv"><span>Barcode</span><b class="mono">' + esc(prettyCode(a.code)) + '</b></div>';
+  h += '<div class="kv"><span>Freight class</span><b>' + esc(a.klass) + '</b></div>';
+  h += '<div class="kv"><span>Sorts to bay</span><b>' + esc(a.bay) + '</b></div>';
+  h += '<div class="kv"><span>Contract</span><b>' + a.pieces + ' pieces per shipment</b></div>';
+  h += '<div class="kv"><span>Cargo</span><b>' + esc(a.cargo) + '</b></div>';
+  h += '<div class="kv"><span>Shipper</span><b>' + esc(a.shipper) + '</b></div>';
+  h += '<div class="kv"><span>Tendered at</span><b>' + esc(a.origin) + ' (' + depotOf(a.origin) + ')</b></div>';
+  h += '<div class="kv"><span>Ships per week</span><b>' + (a.pieces * a.days.length) + ' pieces over ' +
+       a.days.length + ' day' + (a.days.length === 1 ? '' : 's') + '</b></div>';
+
+  if (ship){
+    var rsw = readWaybill(ship.wb);
+    h += '<div class="kv"><span>' + DAY_NAMES[gDay] + ' waybill</span><b class="mono">' + esc(ship.wb) + '</b></div>';
+    if (rsw){
+      h += '<div class="kv"><span>Route code</span><b>' + esc(rsw.code) + ' &rarr; ' +
+           esc(rsw.city) + ' (' + esc(rsw.depot) + ')</b></div>';
+    }
+    h += '<div class="kv"><span>Checked in</span><b>' + ship.scanned + ' of ' + ship.pieces +
+         (ship.pieces !== a.pieces ? ' (contract ' + a.pieces + ')' : '') + '</b></div>';
+  } else {
+    h += '<div class="kv"><span>' + DAY_NAMES[gDay] + '</span><b>not scheduled</b></div>';
+  }
+
+  if (sibs.length > 0){
+    h += '<div class="kv" style="border-bottom:0;padding-bottom:4px;"><span>' + esc(a.chain) +
+         ' has ' + (sibs.length + 1) + ' locations</span><b></b></div><div class="sibs">';
+    for (k = 0; k < sibs.length; k++){
+      h += '<div class="sib" onclick="openSheet(\'' + sibs[k].code + '\')">' +
+           '<b>' + esc(sibs[k].city) + '</b><span>' + esc(prettyCode(sibs[k].code)) + '</span></div>';
+    }
+    h += '</div>';
+  }
+
+  h += '<div class="sheet-actions">';
+  if (ship){
+    h += '<button class="btn" onclick="closeSheet(); tapScan(\'' + a.code + '\')">Scan a piece</button>';
+  }
+  h += '<button class="btn ghost" onclick="closeSheet()">Close</button></div>';
+
+  document.getElementById("sheetBody").innerHTML = h;
+  document.getElementById("sheet").classList.add("open");
+  document.getElementById("scrim").classList.add("open");
+  document.body.style.overflow = "hidden";
+}
+
+function closeSheet(){
+  document.getElementById("sheet").classList.remove("open");
+  document.getElementById("scrim").classList.remove("open");
+  document.body.style.overflow = "";
+}
+
+/* ============================================================
+   SCREEN 3 — BAYS
+   Freight grouped the way the sorting wall is laid out
+   ============================================================ */
+function renderBays(){
+  var h = "", b, i, s, bay, rows, want, got, t = totals();
+
+  h += '<div class="hero rise"><div class="eyebrow">Sorting wall &middot; ' + DAY_NAMES[gDay] + '</div>';
+  h += '<div class="figure mono">' + t.scanned + ' / ' + t.pieces + '</div>';
+  h += '<div class="sub">pieces sorted &middot; ' + t.short + ' waybills still short</div></div>';
+
+  for (b = 0; b < BAY_ORDER.length; b++){
+    bay = BAY_ORDER[b];
+    rows = ""; want = 0; got = 0;
+
+    for (i = 0; i < gManifest.length; i++){
+      s = gManifest[i];
+      if (s.bay !== bay) { continue; }
+      want += s.pieces; got += s.scanned;
+
+      var pill = 'pill idle', txt = s.scanned + '/' + s.pieces;
+      if (s.scanned >= s.pieces) { pill = 'pill ok'; txt = 'ALL IN ' + s.pieces; }
+      else if (s.scanned > 0)    { pill = 'pill warn'; }
+
+      rows += '<div class="row tap" onclick="tapScan(\'' + s.code + '\')"><div class="grow"><b>' + esc(s.consignee) + '</b>';
+      var rwb = readWaybill(s.wb);
+      rows += '<small class="mono">WB ' + esc(s.wb) +
+              (rwb ? ' (' + esc(rwb.code) + '=' + esc(rwb.city) + ')' : '') +
+              ' &middot; ' + esc(prettyCode(s.code)) + '</small>';
+      rows += '<small>' + esc(s.cargo) + ' &middot; ' + esc(STATUS[s.status]) + '</small></div>';
+      rows += '<span class="' + pill + '">' + esc(txt) + '</span></div>';
+    }
+
+    if (rows !== ""){
+      h += '<div class="bayhead rise"><b>' + esc(bay) + '</b><span>' + got + ' / ' + want + ' pcs</span></div>';
+      h += '<div class="rise">' + rows + '</div>';
+    }
+  }
+
+  document.getElementById("sc-bays").innerHTML = h;
+}
+
+/* ============================================================
+   SCREEN 4 — NETWORK
+   Three terminals, told as a pile of cascading cards
+   ============================================================ */
+function renderNet(){
+  var h = "", i, d, counts = { GP:0, EDM:0, FSJ:0 }, s;
+
+  for (i = 0; i < gManifest.length; i++){
+    s = gManifest[i];
+    counts[s.dest] = (counts[s.dest] || 0) + s.pieces;
+  }
+
+  h += '<div class="hero rise"><div class="eyebrow">The network</div>';
+  h += '<div class="figure mono">3</div>';
+  h += '<div class="sub">terminals &middot; Grande Prairie hub, Edmonton south, Fort St John BC</div>';
+  h += '<div class="split"><div><b class="mono">' + counts.GP + '</b><span>GP pcs</span></div>';
+  h += '<div><b class="mono">' + counts.EDM + '</b><span>EDM pcs</span></div>';
+  h += '<div><b class="mono">' + counts.FSJ + '</b><span>BC pcs</span></div></div></div>';
+
+  h += '<h2 class="sec rise">Terminals</h2>';
+  h += '<p class="note rise">Scroll &mdash; each terminal settles onto the one before it.</p>';
+  h += '<div class="pile" id="pile">';
+
+  for (i = 0; i < DEPOTS.length; i++){
+    d = DEPOTS[i];
+    h += '<div class="pile-item"><div class="pile-card">';
+    h += '<div class="kicker">' + esc(d.code) + ' &middot; ' + esc(d.role) + '</div>';
+    h += '<h3>' + esc(d.name) + '</h3>';
+    h += '<p>' + esc(d.addr) + ' &middot; ' + esc(d.lanes) + '</p>';
+    h += '<div class="stat"><div><b class="mono">' + (d.km === 0 ? "hub" : d.km + " km") + '</b><span>from GP</span></div>';
+    h += '<div><b class="mono">' + (counts[d.code] || 0) + '</b><span>pieces today</span></div>';
+    h += '<div><b class="mono">' + countAccountsAt(d.code) + '</b><span>accounts</span></div></div>';
+    h += '</div></div>';
+  }
+  h += '</div>';
+
+  h += '<h2 class="sec rise">Lanes</h2><div class="rise">';
+  h += laneRow("Edmonton &rarr; Grande Prairie", "465 km &middot; Hwy 43 line-haul", counts.GP);
+  h += laneRow("Grande Prairie &rarr; Dawson Creek", "130 km &middot; BC corridor", 0);
+  h += laneRow("Grande Prairie &rarr; Fort St John", "207 km &middot; BC corridor", counts.FSJ);
+  h += laneRow("Calgary &rarr; Grande Prairie", "750 km &middot; interline partner", 0);
+  h += '</div>';
+
+  document.getElementById("sc-net").innerHTML = h;
+  stepPile();
+}
+function laneRow(name, sub, pcs){
+  return '<div class="row"><div class="grow"><b>' + name + '</b><small>' + sub + '</small></div>' +
+         '<span class="pill">' + pcs + ' pcs</span></div>';
+}
+function countAccountsAt(code){
+  var n = 0, i;
+  for (i = 0; i < ACCOUNTS.length; i++){
+    if (depotOf(ACCOUNTS[i].city) === code) { n++; }
+  }
+  return n;
+}
+
+/* ============================================================
+   THE PILE — sticky cards that settle onto each other
+   PILE_TOP is where the first card sticks, PEEK is how much of
+   each earlier card stays visible underneath
+   ============================================================ */
+var PILE_TOP = 74, PEEK = 11;
+
+function layoutPile(){
+  var items = document.querySelectorAll("#pile .pile-item"), i;
+  for (i = 0; i < items.length; i++){
+    items[i].style.top = (PILE_TOP + i * PEEK) + "px";
+    items[i].style.zIndex = 10 + i;
+  }
+}
+
+function stepPile(){
+  layoutPile();
+  var items = document.querySelectorAll("#pile .pile-item"), i, card, next, stick, gap, p, e;
+
+  for (i = 0; i < items.length; i++){
+    card = items[i].querySelector(".pile-card");
+    if (!card) { continue; }
+
+    next = items[i + 1];
+    if (!next){
+      card.style.transform = "";
+      card.style.borderRadius = "26px";
+      card.style.setProperty("--shade", 0);
+      continue;
+    }
+
+    stick = PILE_TOP + i * PEEK;
+    gap   = next.getBoundingClientRect().top - (stick + card.offsetHeight);
+    p     = 1 - Math.max(0, Math.min(1, gap / card.offsetHeight));
+    e     = p * p * (3 - 2 * p);   /* smoothstep */
+
+    card.style.transform    = "scale(" + (1 - 0.085 * e) + ") translateY(" + (-9 * e) + "px)";
+    card.style.borderRadius = (26 + 8 * e) + "px";
+    card.style.boxShadow    = "0 " + (12 - 7 * e) + "px " + (34 - 18 * e) + "px rgba(0,0,0,.42)";
+    card.style.setProperty("--shade", e);
+  }
+}
+
+/* ============================================================
+   CASCADING SCROLL REVEAL
+   ============================================================ */
+function revealAll(){
+  var els = document.querySelectorAll(".screen.on .rise"), i;
+  for (i = 0; i < els.length; i++){
+    els[i].style.transitionDelay = (Math.min(i, 7) * 70) + "ms";
+  }
+  requestAnimationFrame(function(){
+    for (var k = 0; k < els.length; k++){ els[k].classList.add("in"); }
+  });
+}
+
+/* ============================================================
+   SCROLL PROGRESS
+   ============================================================ */
+function onScroll(){
+  var doc = document.documentElement;
+  var max = doc.scrollHeight - doc.clientHeight;
+  var pct = max > 0 ? (doc.scrollTop / max) * 100 : 0;
+  document.getElementById("prog").style.width = pct + "%";
+  if (gScreen === "net") { stepPile(); }
+}
+
+/* ============================================================
+   CAMERA
+   ============================================================ */
+function toggleCamera(){ if (gCameraOn) { stopCamera(); } else { startCamera(); } }
+
+/* ============================================================
+   ESCAPE THE FRAME
+   Sandboxed frames often block window.open too, so if the new
+   tab does not appear we say what to do by hand rather than
+   leaving the button looking dead.
+   ============================================================ */
+function openStandalone(){
+  var opened = null;
+
+  try { opened = window.open(location.href, "_blank"); } catch (e) { opened = null; }
+
+  if (!opened){
+    var notice = document.getElementById("camNotice");
+    notice.style.display = "block";
+    notice.innerHTML = "<b>The frame blocked the new tab as well.</b><br>" +
+      "Download this file and open it in your browser, or open the hosted link directly:<br>" +
+      "<span class=\"mono\">" + esc(location.href) + "</span>";
+  }
+}
+
+function startCamera(){
+  var notice = document.getElementById("camNotice");
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    notice.style.display = "block";
+    notice.innerHTML = cameraHelp({ name:"NotAllowedError" });
+    return;
+  }
+
+  document.getElementById("reader").style.display = "block";
+  gCamera = new Html5Qrcode("reader");
+
+  gCamera.start(
+    { facingMode:"environment" },
+    { fps:10, qrbox:{ width:270, height:150 } },
+    function(text){
+      var now = Date.now();
+      if (text === gLastCode && now - gLastTime < 2500) { return; }   /* one box, not two */
+      gLastCode = text; gLastTime = now;
+      handleScan(text);
+    },
+    function(){ /* no barcode in frame yet — normal */ }
+  ).then(function(){
+    gCameraOn = true;
+    var startBtn = document.getElementById("camBtn");
+    if (startBtn) { startBtn.textContent = "Stop camera"; }
+  }).catch(function(err){
+    document.getElementById("reader").style.display = "none";
+    notice.style.display = "block";
+    notice.innerHTML = cameraHelp(err);
+  });
+}
+
+/* ============================================================
+   CAMERA DIAGNOSIS
+   NotAllowedError has three very different causes and the fix
+   is different for each, so name the one that actually applies
+   ============================================================ */
+function inFrame(){
+  try { return window.self !== window.top; } catch(e){ return true; }
+}
+
+/* ============================================================
+   ESCAPE THE FRAME
+   A framed page cannot use the camera. Opening the same URL in
+   its own tab fixes it, so offer the button rather than only
+   explaining the problem.
+   ============================================================ */
+function openInTab(){
+  var url = location.href;
+  var win = window.open(url, "_blank");
+
+  if (!win){
+    /* the frame blocked the popup too - fall back to showing the
+       address so it can be copied by hand */
+    var el = document.getElementById("camNotice");
+    if (el){
+      el.innerHTML = "<b>The frame blocked that too.</b><br>" +
+        "Copy this address into a new browser tab:<br>" +
+        "<span class=\"mono\" style=\"word-break:break-all;\">" + esc(url) + "</span>";
+    }
+  }
+}
+
+function cameraHelp(err){
+  var name = (err && err.name) ? err.name : String(err);
+  var msg  = String(err);
+
+  if (name.indexOf("NotAllowed") !== -1 || msg.indexOf("NotAllowed") !== -1){
+    if (inFrame()){
+      return "<b>The camera needs its own tab.</b><br>" +
+             "This page is running inside a frame, and a frame is denied camera access unless the page around it grants it. " +
+             "Nothing is wrong with the app &mdash; the same file works the moment it is not framed." +
+             "<div style=\"margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;\">" +
+             "<button class=\"btn\" onclick=\"openInTab()\">Open in a new tab</button>" +
+             "</div>" +
+             "<div style=\"margin-top:10px;font-size:12px;\">On a phone, the surest route is GitHub Pages: " +
+             "push the file, enable Pages, then open the https link in Safari or Chrome. " +
+             "Meanwhile every other feature works right here &mdash; tap a waybill below, or type an account code.</div>";
+    }
+    if (location.protocol !== "https:" && location.hostname !== "localhost"){
+      return "<b>The camera needs HTTPS.</b><br>" +
+             "You are on <code>" + location.protocol + "</code>, and browsers only hand over the camera on a secure origin. " +
+             "Host this file on GitHub Pages and open the https link. The type-in box works right now.";
+    }
+    return "<b>Camera permission was declined.</b><br>" +
+           "Tap the padlock or camera icon in the address bar, set Camera to Allow, then reload. " +
+           "On iPhone: Settings &rarr; Safari &rarr; Camera &rarr; Allow. The type-in box works meanwhile.";
+  }
+  if (name.indexOf("NotFound") !== -1){
+    return "<b>No camera found</b> on this device. Use the type-in box, or a handheld wedge scanner.";
+  }
+  if (name.indexOf("NotReadable") !== -1){
+    return "<b>The camera is busy.</b> Another app or tab has it open. Close that and try again.";
+  }
+  return "<b>Camera did not start.</b><br>" + msg + " &mdash; use the type-in box instead.";
+}
+
+function stopCamera(){
+  if (!gCamera) { return; }
+  gCamera.stop().then(function(){
+    gCameraOn = false;
+    var r = document.getElementById("reader");
+    var b = document.getElementById("camBtn");
+    if (r) { r.style.display = "none"; }
+    if (b) { b.textContent = "Start camera"; }
+  });
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+function go(name){
+  var tabs = ["scan","accounts","bays","net"], i, el, btn;
+  gScreen = name;
+
+  for (i = 0; i < tabs.length; i++){
+    el  = document.getElementById("sc-" + tabs[i]);
+    btn = document.getElementById("nv-" + tabs[i]);
+    if (el)  { el.className  = "screen"; }
+    if (btn) { btn.className = ""; }
+  }
+  document.getElementById("sc-" + name).className = "screen on";
+  document.getElementById("nv-" + name).className = "on";
+
+  if (name === "scan")     { renderScan(); }
+  if (name === "accounts") { renderAccounts(); }
+  if (name === "bays")     { renderBays(); }
+  if (name === "net")      { renderNet(); }
+
+  revealAll();
+  onScroll();
+}
+
+/* ============================================================
+   DAY PICKER — rebuilds the manifest from the account database
+   ============================================================ */
+function renderDaybar(){
+  var el = document.getElementById("daybar"), d, h = "";
+  for (d = 1; d <= 6; d++){
+    h += '<button class="' + (d === gDay ? "on" : "") + '" onclick="setDay(' + d + ')">' +
+         DAY_NAMES[d] + '<small>' + esc(runsOnDay(d)) + '</small></button>';
+  }
+  h += '<button class="' + (gDay === 0 ? "on" : "") + '" onclick="setDay(0)">Sun<small>' +
+       esc(runsOnDay(0)) + '</small></button>';
+  el.innerHTML = h;
+}
+
+function setDay(d){
+  gDay = d;
+  gManifest = buildManifest(gDay);
+  gFeed = [];
+  renderDaybar();
+  go(gScreen);
+  window.scrollTo({ top:0, behavior:"smooth" });
+}
+
+/* ============================================================
+   COLOUR MODE
+   Follows the system setting until the user picks one, then
+   the choice sticks for the session.
+   ============================================================ */
+var gTheme = "dark";
+
+function applyTheme(mode){
+  gTheme = mode;
+  if (mode === "light") { document.documentElement.setAttribute("data-theme","light"); }
+  else                  { document.documentElement.removeAttribute("data-theme"); }
+  var btn = document.getElementById("themeBtn");
+  if (btn) { btn.innerHTML = (mode === "light") ? "&#9681;" : "&#9680;"; }
+}
+function toggleTheme(){ applyTheme(gTheme === "light" ? "dark" : "light"); }
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+/* ============================================================
+   LOAD THE ACCOUNT BOOK
+   The built-in list is a snapshot of the registry. If an
+   accounts.json sits beside this page — the file the PCX
+   Registry app exports with option 9 — it wins, so the two
+   systems stay in step without editing this file.
+   ============================================================ */
+function loadAccountBook(whenDone){
+  if (location.protocol === "file:") { whenDone(false); return; }
+
+  fetch("accounts.json").then(function(res){
+    if (!res.ok) { throw new Error("no accounts.json"); }
+    return res.json();
+  }).then(function(data){
+    if (data && data.length > 0){
+      ACCOUNTS = data;
+      whenDone(true);
+    } else { whenDone(false); }
+  }).catch(function(){ whenDone(false); });
+}
+
+document.addEventListener("keydown", function(ev){
+  if (ev.key === "Escape") { closeSheet(); }
+  if ((ev.key === "Enter" || ev.key === " ") && document.activeElement &&
+      document.activeElement.className.indexOf("row tap") !== -1){
+    ev.preventDefault();
+    document.activeElement.click();
+  }
+});
+
+document.addEventListener("DOMContentLoaded", function(){
+  if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches){
+    applyTheme("light");
+  } else {
+    applyTheme("dark");
+  }
+  loadAccountBook(function(fromFile){
+    gAccounts_source = fromFile ? "accounts.json (registry export)" : "built in";
+    gManifest = buildManifest(gDay);
+    renderDaybar();
+    go("scan");
+  });
+  window.addEventListener("scroll", onScroll, { passive:true });
+  window.addEventListener("resize", function(){ if (gScreen === "net") { stepPile(); } });
+});
+</script>
+</body>
+</html>
